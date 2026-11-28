@@ -7,20 +7,39 @@
 <style>
 :root {
   --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #e4e4e0;
-  --green: #2e7d4f; --blue: #2b5fa8; --center: #7a6a3a; --accent: #1d1d1f;
+  --green: #2e7d4f; --blue: #2b5fa8; --center: #7a6a3a; --accent: #1d1d1f; --hot: #c0392b;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #161617; --card: #1f1f21; --text: #ececec; --muted: #9a9aa0; --line: #333336;
-    --green: #5fbf86; --blue: #7aa7e8; --center: #cdb876; --accent: #ececec;
+    --green: #5fbf86; --blue: #7aa7e8; --center: #cdb876; --accent: #ececec; --hot: #ff6b5e;
   }
+}
+:root[data-theme="light"] {
+  --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #e4e4e0;
+  --green: #2e7d4f; --blue: #2b5fa8; --center: #7a6a3a; --accent: #1d1d1f; --hot: #c0392b;
+}
+:root[data-theme="dark"] {
+  --bg: #161617; --card: #1f1f21; --text: #ececec; --muted: #9a9aa0; --line: #333336;
+  --green: #5fbf86; --blue: #7aa7e8; --center: #cdb876; --accent: #ececec; --hot: #ff6b5e;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
   font: 19px/1.55 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
-header { padding: 20px 16px 8px; max-width: 1400px; margin: 0 auto; }
+header { padding: 20px 16px 8px; max-width: 1400px; margin: 0 auto; display: flex;
+  justify-content: space-between; align-items: flex-start; gap: 10px; }
 h1 { margin: 0; font-size: 26px; }
 .sub { color: var(--muted); font-size: 17px; margin-top: 4px; }
+.theme-btn { border: 1px solid var(--line); background: var(--card); color: var(--text);
+  border-radius: 999px; padding: 6px 14px; font-size: 17px; cursor: pointer; white-space: nowrap; }
+.toolbar { max-width: 1400px; margin: 0 auto; padding: 4px 16px 10px; display: flex; gap: 8px;
+  flex-wrap: wrap; align-items: center; }
+.toolbar input[type="search"], .toolbar select { border: 1px solid var(--line); background: var(--card);
+  color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 17px; }
+.toolbar input[type="search"] { flex: 1 1 220px; min-width: 160px; }
+.viewbtn { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
+  padding: 6px 14px; font-size: 17px; cursor: pointer; }
+.viewbtn.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 .tabs { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 16px;
   display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto; border-bottom: 1px solid var(--line); }
 .tab { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
@@ -28,9 +47,10 @@ h1 { margin: 0; font-size: 26px; }
 .tab span { color: var(--muted); font-size: 16px; }
 .tab.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 .tab.on span { color: var(--bg); opacity: .7; }
-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
-  padding: 14px 16px; max-width: 1400px; margin: 0 auto; }
-@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+main { max-width: 1400px; margin: 0 auto; padding: 14px 16px; }
+#view-stance[hidden] { display: none; }
+.stance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 900px) { .stance-grid { grid-template-columns: 1fr; } }
 .col { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
 .col h2 { margin: 0; font-size: 21px; padding-left: 8px; border-left: 4px solid; }
 .col.green h2 { border-color: var(--green); } .col.blue h2 { border-color: var(--blue); } .col.center h2 { border-color: var(--center); }
@@ -42,7 +62,16 @@ li a:visited { color: var(--muted); }
 li a:hover { text-decoration: underline; }
 .meta { color: var(--muted); font-size: 16px; margin-top: 2px; }
 .col.green .meta b { color: var(--green); } .col.blue .meta b { color: var(--blue); } .col.center .meta b { color: var(--center); }
-.empty { color: var(--muted); font-size: 17px; }
+.hot { color: var(--hot); font-size: 15px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+.empty, .empty-events { color: var(--muted); font-size: 17px; }
+#view-events[hidden] { display: none; }
+#view-events { display: flex; flex-direction: column; gap: 14px; }
+.event { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.event h3 { margin: 0 0 6px; font-size: 19px; }
+.event h3 .et { color: var(--muted); font-size: 15px; font-weight: 400; }
+.event li { display: flex; align-items: baseline; gap: 8px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.dot.green { background: var(--green); } .dot.blue { background: var(--blue); } .dot.center { background: var(--center); }
 footer { max-width: 1400px; margin: 0 auto; padding: 8px 16px 40px; color: var(--muted); font-size: 17px; }
 details { margin-top: 10px; }
 table { border-collapse: collapse; margin-top: 8px; }
@@ -52,34 +81,133 @@ td { padding: 3px 12px 3px 0; }
 </head>
 <body>
 <header>
-  <h1>今日台灣新聞</h1>
-  <div class="sub">更新時間:{{BUILT_AT}}(台北時間)· 只列最近 {{MAX_AGE}} 小時 · 點標題會開到原媒體網站</div>
+  <div>
+    <h1>今日台灣新聞</h1>
+    <div class="sub">更新時間:{{BUILT_AT}}(台北時間)· 只列最近 {{MAX_AGE}} 小時 · 點標題會開到原媒體網站</div>
+  </div>
+  <button class="theme-btn" id="themeBtn" type="button">🌙 深色模式</button>
 </header>
+<div class="toolbar">
+  <input type="search" id="search" placeholder="搜尋關鍵字(例如:台積電)…">
+  <select id="sourceSel">{{SOURCE_OPTS}}</select>
+  <button class="viewbtn on" id="viewStanceBtn" type="button">依立場</button>
+  <button class="viewbtn" id="viewEventsBtn" type="button">🔥 熱門議題</button>
+</div>
 <nav class="tabs">{{TABS}}</nav>
-<main>{{COLUMNS}}</main>
+<main>
+  <div id="view-stance" class="stance-grid">{{COLUMNS}}</div>
+  <div id="view-events" hidden>{{EVENTS}}</div>
+</main>
 <footer>
   <p>立場分欄是常見的媒體傾向粗略歸類,只是方便對照不同角度的報導,不是對任何媒體的評價。</p>
   <p>主題分類:有分版 RSS 的來源(自由時報、中央社)直接用媒體自己的版別;其他來源用標題關鍵字自動判斷,難免有歸錯,判斷不出來的放「其他」。</p>
+  <p>🔥 熱門標記與「熱門議題」分組,是用標題文字相似度粗略判斷不同媒體是不是在報同一件事,不是真的語意理解,抓得到用詞接近的同一事件,抓不到用詞差很多的同一則新聞,僅供參考。</p>
   <details>
     <summary>各來源抓取狀況</summary>
     <table>{{STATUS_ROWS}}</table>
   </details>
 </footer>
 <script>
-document.querySelectorAll('.tab').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    var t = btn.dataset.topic;
+(function () {
+  var state = { topic: 'all', source: 'all', query: '' };
+
+  function applyTopicTab(btn) {
+    state.topic = btn.dataset.topic;
     document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b === btn); });
-    document.querySelectorAll('.col').forEach(function (col) {
+    applyFilters();
+  }
+  document.querySelectorAll('.tab').forEach(function (btn) {
+    btn.addEventListener('click', function () { applyTopicTab(btn); });
+  });
+
+  document.getElementById('sourceSel').addEventListener('change', function (ev) {
+    state.source = ev.target.value;
+    applyFilters();
+  });
+  document.getElementById('search').addEventListener('input', function (ev) {
+    state.query = ev.target.value.trim().toLowerCase();
+    applyFilters();
+  });
+
+  function matches(li) {
+    if (state.topic !== 'all' && li.dataset.topic !== state.topic) return false;
+    if (state.source !== 'all' && li.dataset.source !== state.source) return false;
+    if (state.query && li.dataset.title.indexOf(state.query) === -1) return false;
+    return true;
+  }
+
+  function applyFilters() {
+    document.querySelectorAll('#view-stance .col').forEach(function (col) {
       var shown = 0;
       col.querySelectorAll('li[data-topic]').forEach(function (li) {
-        var on = t === 'all' || li.dataset.topic === t;
+        var on = matches(li);
         li.hidden = !on; if (on) shown++;
       });
-      col.querySelector('.empty').hidden = shown > 0;
+      var empty = col.querySelector('.empty');
+      if (empty) empty.hidden = shown > 0;
     });
+    document.querySelectorAll('#view-events .event').forEach(function (card) {
+      var shown = 0;
+      card.querySelectorAll('li[data-topic]').forEach(function (li) {
+        var on = matches(li);
+        li.hidden = !on; if (on) shown++;
+      });
+      card.hidden = shown === 0;
+    });
+  }
+
+  var stanceBtn = document.getElementById('viewStanceBtn');
+  var eventsBtn = document.getElementById('viewEventsBtn');
+  stanceBtn.addEventListener('click', function () {
+    stanceBtn.classList.add('on'); eventsBtn.classList.remove('on');
+    document.getElementById('view-stance').hidden = false;
+    document.getElementById('view-events').hidden = true;
   });
-});
+  eventsBtn.addEventListener('click', function () {
+    eventsBtn.classList.add('on'); stanceBtn.classList.remove('on');
+    document.getElementById('view-stance').hidden = true;
+    document.getElementById('view-events').hidden = false;
+  });
+
+  // 深色模式手動切換(預設跟系統,按過一次之後記住選擇)
+  var root = document.documentElement;
+  var themeBtn = document.getElementById('themeBtn');
+  function syncThemeBtn() {
+    var t = root.getAttribute('data-theme');
+    var dark = t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    themeBtn.textContent = dark ? '☀️ 淺色模式' : '🌙 深色模式';
+  }
+  try {
+    var saved = localStorage.getItem('mynews-theme');
+    if (saved) root.setAttribute('data-theme', saved);
+  } catch (e) {}
+  syncThemeBtn();
+  themeBtn.addEventListener('click', function () {
+    var dark = (root.getAttribute('data-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+    var next = dark ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('mynews-theme', next); } catch (e) {}
+    syncThemeBtn();
+  });
+
+  // 相對時間:幾分鐘前 / 幾小時前,比固定日期更有感
+  function relTime(ts) {
+    if (!ts) return '';
+    var diff = Math.floor(Date.now() / 1000) - ts;
+    if (diff < 60) return '剛剛';
+    if (diff < 3600) return Math.floor(diff / 60) + ' 分鐘前';
+    if (diff < 86400) return Math.floor(diff / 3600) + ' 小時前';
+    return Math.floor(diff / 86400) + ' 天前';
+  }
+  function updateTimes() {
+    document.querySelectorAll('time[data-ts]').forEach(function (t) {
+      var ts = parseInt(t.dataset.ts, 10);
+      if (ts) t.textContent = relTime(ts);
+    });
+  }
+  updateTimes();
+  setInterval(updateTimes, 60000);
+})();
 </script>
 </body>
 </html>

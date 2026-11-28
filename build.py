@@ -129,6 +129,100 @@ def fmt_time(ts):
     return datetime.fromtimestamp(ts, TPE).strftime("%m/%d %H:%M")
 
 
+_STOP = set("的了是我你他她我們你們他們這那在和與及或有也就都被將把對於為被說指出表示今天昨天報導新聞")
+
+
+def shingles(title):
+    """標題的字元 2-gram 集合,用來粗略判斷兩則標題是不是在講同一件事。"""
+    s = re.sub(r"[\s\W]+", "", title)
+    s = "".join(c for c in s if c not in _STOP)
+    return {s[i:i + 2] for i in range(len(s) - 1)} or {s}
+
+
+MIN_SHARED_SHINGLES = 3
+
+
+def similar(a, b):
+    if not a or not b:
+        return 0.0
+    inter = len(a & b)
+    if inter < MIN_SHARED_SHINGLES:
+        return 0.0
+    return inter / min(len(a), len(b))
+
+
+CLUSTER_WINDOW_HOURS = 30
+CLUSTER_THRESHOLD = 0.32
+
+
+def cluster_events(items):
+    """把不同媒體但看起來在報同一件事的新聞群起來,標上 cluster id 跟報導家數。
+
+    這是粗略的文字相似度比對(字元 2-gram 重疊),不是真的語意理解,抓得到
+    標題用詞接近的同一事件,抓不到用詞差很多但其實是同一則的新聞。
+    """
+    n = len(items)
+    parent = list(range(n))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(x, y):
+        x, y = find(x), find(y)
+        if x != y:
+            parent[max(x, y)] = min(x, y)
+
+    # 不同媒體對同一則新聞分類常常不一致(關鍵字判斷難免有差),所以比對時不限制同主題,
+    # 只看標題相似度跟時間接近程度。
+    shing = [shingles(i["title"]) for i in items]
+    for ia in range(n):
+        for ib in range(ia + 1, n):
+            if items[ia]["source"] == items[ib]["source"]:
+                continue
+            ta, tb = items[ia]["ts"], items[ib]["ts"]
+            if ta and tb and abs(ta - tb) > CLUSTER_WINDOW_HOURS * 3600:
+                continue
+            if similar(shing[ia], shing[ib]) >= CLUSTER_THRESHOLD:
+                union(ia, ib)
+
+    groups = {}
+    for idx in range(n):
+        groups.setdefault(find(idx), []).append(idx)
+
+    for members in groups.values():
+        sources = sorted({items[i]["source"] for i in members})
+        count = len(sources)
+        rep = max(members, key=lambda i: items[i]["ts"] or 0)
+        for i in members:
+            items[i]["cluster_count"] = count
+            items[i]["cluster_sources"] = sources
+            items[i]["cluster_rep"] = i == rep
+            items[i]["cluster_members"] = members
+    return items
+
+
+def hot_badge(e, i):
+    if i.get("cluster_count", 1) >= 2:
+        return '<span class="hot">🔥 %d家報導</span>' % i["cluster_count"]
+    return ""
+
+
+def li_html(e, i, extra_cls=""):
+    return (
+        '<li data-topic="%s" data-source="%s" data-ts="%s" data-title="%s" class="%s">'
+        '<a href="%s" target="_blank" rel="noopener">%s</a>%s'
+        '<div class="meta"><b>%s</b> · %s · <time data-ts="%s">%s</time></div></li>'
+        % (
+            e(i["topic"]), e(i["source"]), i["ts"] or "", e(i["title"].lower()), extra_cls,
+            e(i["link"]), e(i["title"]), hot_badge(e, i),
+            e(i["source"]), e(i["topic"]), i["ts"] or "", fmt_time(i["ts"]),
+        )
+    )
+
+
 def render(items, statuses, built_at):
     e = html.escape
     topic_counts = {t: sum(1 for i in items if i["topic"] == t) for t in TOPICS}
@@ -141,18 +235,53 @@ def render(items, statuses, built_at):
     for key, label in STANCES:
         names = [s["name"] for s in SOURCES if s["stance"] == key]
         col_items = sorted((i for i in items if i["stance"] == key), key=lambda x: x["ts"] or 0, reverse=True)
-        lis = []
-        for i in col_items:
-            lis.append(
-                '<li data-topic="%s"><a href="%s" target="_blank" rel="noopener">%s</a>'
-                '<div class="meta"><b>%s</b> · %s · %s</div></li>'
-                % (e(i["topic"]), e(i["link"]), e(i["title"]), e(i["source"]), e(i["topic"]), fmt_time(i["ts"]))
-            )
+        lis = [li_html(e, i) for i in col_items]
         cols.append(
             '<section class="col %s"><h2>%s</h2><p class="srcs">%s</p><ul>%s</ul>'
             '<p class="empty" hidden>這個主題目前沒有新聞</p></section>'
             % (key, e(label), e("、".join(names)), "".join(lis) or "<li>目前沒有抓到新聞</li>")
         )
+
+    # 熱門議題(依事件分組):只列有 2 家以上媒體報的事件,各家標題用淡色分隔線排在一起對照。
+    seen_cluster = set()
+    clusters = []
+    for i in items:
+        cid = tuple(sorted(i.get("cluster_members", [])))
+        if len(cid) < 2 or cid in seen_cluster:
+            continue
+        seen_cluster.add(cid)
+        members = sorted((items[m] for m in cid), key=lambda x: x["ts"] or 0, reverse=True)
+        clusters.append(members)
+    clusters.sort(key=lambda ms: (len(ms), max(m["ts"] or 0 for m in ms)), reverse=True)
+
+    event_cards = []
+    for members in clusters:
+        topic_votes = {}
+        for m in members:
+            topic_votes[m["topic"]] = topic_votes.get(m["topic"], 0) + 1
+        main_topic = max(topic_votes, key=topic_votes.get)
+        rows_html = []
+        for m in members:
+            rows_html.append(
+                '<li data-topic="%s" data-source="%s" data-ts="%s" data-title="%s">'
+                '<span class="dot %s"></span>'
+                '<a href="%s" target="_blank" rel="noopener">%s</a>'
+                '<div class="meta"><b>%s</b> · <time data-ts="%s">%s</time></div></li>'
+                % (
+                    e(m["topic"]), e(m["source"]), m["ts"] or "", e(m["title"].lower()),
+                    m["stance"], e(m["link"]), e(m["title"]), e(m["source"]), m["ts"] or "", fmt_time(m["ts"]),
+                )
+            )
+        event_cards.append(
+            '<section class="event" data-topic="%s">'
+            '<h3>🔥 %d 家媒體報導 <span class="et">%s</span></h3><ul>%s</ul></section>'
+            % (e(main_topic), len(members), e(main_topic), "".join(rows_html))
+        )
+    events_html = "".join(event_cards) or '<p class="empty-events">目前沒有被多家媒體同時報導的事件。</p>'
+
+    sources_opts = ['<option value="all">全部媒體</option>']
+    for s in SOURCES:
+        sources_opts.append('<option value="%s">%s</option>' % (e(s["name"]), e(s["name"])))
 
     rows = []
     for s in statuses:
@@ -170,6 +299,8 @@ def render(items, statuses, built_at):
         tpl.replace("{{BUILT_AT}}", built_at)
         .replace("{{TABS}}", "".join(buttons))
         .replace("{{COLUMNS}}", "".join(cols))
+        .replace("{{EVENTS}}", events_html)
+        .replace("{{SOURCE_OPTS}}", "".join(sources_opts))
         .replace("{{STATUS_ROWS}}", "".join(rows))
         .replace("{{MAX_AGE}}", str(MAX_AGE_HOURS))
     )
@@ -180,6 +311,7 @@ def main():
         results = list(ex.map(collect, SOURCES))
     items = [i for r in results for i in r[0]]
     statuses = [r[1] for r in results]
+    items = cluster_events(items)
     built_at = datetime.now(TPE).strftime("%Y-%m-%d %H:%M")
 
     os.makedirs(OUT_DIR, exist_ok=True)
