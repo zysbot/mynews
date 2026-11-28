@@ -68,6 +68,21 @@ def clean_title(title, is_gnews):
     return title
 
 
+def to_items(raw, source, now):
+    items, seen = [], set()
+    for e, hint, is_gnews in raw:
+        link = e.get("link")
+        title = clean_title(e.get("title"), is_gnews)
+        if not link or not title or title in seen:
+            continue
+        ts = entry_time(e)
+        if ts and now - ts > MAX_AGE_HOURS * 3600:
+            continue
+        seen.add(title)
+        items.append((e, hint, is_gnews, link, title, ts))
+    return items
+
+
 def collect(source):
     now = time.time()
     status = {"name": source["name"], "ok": [], "failed": [], "fallback": False}
@@ -79,25 +94,21 @@ def collect(source):
         else:
             status["ok"].append({"url": url, "count": len(entries)})
             raw.extend((e, hint, False) for e in entries)
-    if not raw and source.get("fallback"):
+
+    # 來源有回應但篩選完是空的(例如沒有連結、標題重複、全部太舊),一樣算失敗,改用備援。
+    filtered = to_items(raw, source, now)
+    if not filtered and source.get("fallback"):
         status["fallback"] = True
         entries, err = parse_feed(source["fallback"])
         if err:
             status["failed"].append({"url": source["fallback"], "error": err})
         else:
             status["ok"].append({"url": source["fallback"], "count": len(entries)})
-            raw.extend((e, None, True) for e in entries)
+            raw = [(e, None, True) for e in entries]
+            filtered = to_items(raw, source, now)
 
-    items, seen = [], set()
-    for e, hint, is_gnews in raw:
-        link = e.get("link")
-        title = clean_title(e.get("title"), is_gnews)
-        if not link or not title or title in seen:
-            continue
-        ts = entry_time(e)
-        if ts and now - ts > MAX_AGE_HOURS * 3600:
-            continue
-        seen.add(title)
+    items = []
+    for e, hint, is_gnews, link, title, ts in filtered:
         items.append({
             "title": title,
             "link": link,
