@@ -260,6 +260,30 @@ def render(items, statuses, built_at):
             % (key, e(label), e("、".join(names)), "".join(lis) or "<li>目前沒有抓到新聞</li>")
         )
 
+    # 台灣媒體看世界:把台灣各家(不分立場)標成「兩岸國際」的新聞放在一起,用顏色點標出處的立場欄。
+    world_items = sorted(
+        (i for i in items if i["stance"] != "intl" and i["topic"] == "兩岸國際"),
+        key=lambda x: x["ts"] or 0, reverse=True,
+    )
+    world_lis = []
+    for i in world_items:
+        world_lis.append(
+            '<li data-topic="%s" data-source="%s" data-ts="%s" data-title="%s">'
+            '<span class="dot %s"></span>'
+            '<a href="%s" target="_blank" rel="noopener">%s</a>%s'
+            '<div class="meta"><b>%s</b> · <time data-ts="%s">%s</time></div></li>'
+            % (
+                e(i["topic"]), e(i["source"]), i["ts"] or "", e(i["title"].lower()),
+                i["stance"], e(i["link"]), e(i["title"]), hot_badge(e, i),
+                e(i["source"]), i["ts"] or "", fmt_time(i["ts"]),
+            )
+        )
+    world_html = (
+        '<section class="col intl-wide"><h2>台灣媒體看世界</h2><ul>%s</ul>'
+        '<p class="empty" hidden>目前沒有國際新聞</p></section>'
+        % ("".join(world_lis) or "<li>目前沒有抓到國際新聞</li>")
+    )
+
     intl_cols = []
     for s in INTL_SOURCES:
         s_items = sorted(
@@ -331,6 +355,7 @@ def render(items, statuses, built_at):
         tpl.replace("{{BUILT_AT}}", built_at)
         .replace("{{TABS}}", "".join(buttons))
         .replace("{{COLUMNS}}", "".join(cols))
+        .replace("{{WORLD}}", world_html)
         .replace("{{INTL}}", intl_html)
         .replace("{{EVENTS}}", events_html)
         .replace("{{SOURCE_OPTS}}", "".join(sources_opts))

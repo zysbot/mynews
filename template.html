@@ -25,26 +25,26 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
-  font: 19px/1.55 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  font: 23px/1.55 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
 header { padding: 20px 16px 8px; max-width: 1400px; margin: 0 auto; display: flex;
   justify-content: space-between; align-items: flex-start; gap: 10px; }
-h1 { margin: 0; font-size: 26px; }
-.sub { color: var(--muted); font-size: 17px; margin-top: 4px; }
+h1 { margin: 0; font-size: 30px; }
+.sub { color: var(--muted); font-size: 21px; margin-top: 4px; }
 .theme-btn { border: 1px solid var(--line); background: var(--card); color: var(--text);
-  border-radius: 999px; padding: 6px 14px; font-size: 17px; cursor: pointer; white-space: nowrap; }
+  border-radius: 999px; padding: 6px 14px; font-size: 21px; cursor: pointer; white-space: nowrap; }
 .toolbar { max-width: 1400px; margin: 0 auto; padding: 4px 16px 10px; display: flex; gap: 8px;
   flex-wrap: wrap; align-items: center; }
 .toolbar input[type="search"], .toolbar select { border: 1px solid var(--line); background: var(--card);
-  color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 17px; }
+  color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 21px; }
 .toolbar input[type="search"] { flex: 1 1 220px; min-width: 160px; }
 .viewbtn { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
-  padding: 6px 14px; font-size: 17px; cursor: pointer; }
+  padding: 6px 14px; font-size: 21px; cursor: pointer; }
 .viewbtn.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 .tabs { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 16px;
   display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto; border-bottom: 1px solid var(--line); }
 .tab { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
-  padding: 5px 12px; font-size: 18px; cursor: pointer; }
-.tab span { color: var(--muted); font-size: 16px; }
+  padding: 5px 12px; font-size: 22px; cursor: pointer; }
+.tab span { color: var(--muted); font-size: 20px; }
 .tab.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 .tab.on span { color: var(--bg); opacity: .7; }
 main { max-width: 1400px; margin: 0 auto; padding: 14px 16px; }
@@ -52,31 +52,33 @@ main { max-width: 1400px; margin: 0 auto; padding: 14px 16px; }
 .stance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 900px) { .stance-grid { grid-template-columns: 1fr; } }
 .col { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
-.col h2 { margin: 0; font-size: 21px; padding-left: 8px; border-left: 4px solid; }
+.col h2 { margin: 0; font-size: 25px; padding-left: 8px; border-left: 4px solid; }
 .col.green h2 { border-color: var(--green); } .col.blue h2 { border-color: var(--blue); } .col.center h2 { border-color: var(--center); }
-.srcs { color: var(--muted); font-size: 16px; margin: 4px 0 6px; }
+.srcs { color: var(--muted); font-size: 20px; margin: 4px 0 6px; }
 ul { list-style: none; margin: 0; padding: 0; }
 li { padding: 8px 0; border-top: 1px solid var(--line); }
 li a { color: var(--text); text-decoration: none; font-weight: 500; }
 li a:visited { color: var(--muted); }
 li a:hover { text-decoration: underline; }
-.meta { color: var(--muted); font-size: 16px; margin-top: 2px; }
+.meta { color: var(--muted); font-size: 20px; margin-top: 2px; }
 .col.green .meta b { color: var(--green); } .col.blue .meta b { color: var(--blue); } .col.center .meta b { color: var(--center); }
-.hot { color: var(--hot); font-size: 15px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
-.empty, .empty-events { color: var(--muted); font-size: 17px; }
+.hot { color: var(--hot); font-size: 19px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+.empty, .empty-events { color: var(--muted); font-size: 21px; }
 #view-events[hidden] { display: none; }
 #view-events { display: flex; flex-direction: column; gap: 14px; }
 .event { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-.event h3 { margin: 0 0 6px; font-size: 19px; }
-.event h3 .et { color: var(--muted); font-size: 15px; font-weight: 400; }
+.event h3 { margin: 0 0 6px; font-size: 23px; }
+.event h3 .et { color: var(--muted); font-size: 19px; font-weight: 400; }
 .event li { display: flex; align-items: baseline; gap: 8px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .dot.green { background: var(--green); } .dot.blue { background: var(--blue); } .dot.center { background: var(--center); }
 #view-intl[hidden] { display: none; }
 .intl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.col.intl h2 { border-left: 4px solid var(--muted); font-size: 19px; }
-.intl-note { color: var(--muted); font-size: 16px; margin: 0 0 12px; }
-footer { max-width: 1400px; margin: 0 auto; padding: 8px 16px 40px; color: var(--muted); font-size: 17px; }
+.col.intl h2 { border-left: 4px solid var(--muted); font-size: 23px; }
+.intl-note { color: var(--muted); font-size: 20px; margin: 0 0 12px; }
+#view-world[hidden] { display: none; }
+.col.intl-wide li { display: flex; align-items: baseline; gap: 8px; }
+footer { max-width: 1400px; margin: 0 auto; padding: 8px 16px 40px; color: var(--muted); font-size: 21px; }
 details { margin-top: 10px; }
 table { border-collapse: collapse; margin-top: 8px; }
 td { padding: 3px 12px 3px 0; }
@@ -96,12 +98,17 @@ td { padding: 3px 12px 3px 0; }
   <select id="sourceSel">{{SOURCE_OPTS}}</select>
   <button class="viewbtn on" id="viewStanceBtn" type="button">依立場</button>
   <button class="viewbtn" id="viewEventsBtn" type="button">🔥 熱門議題</button>
+  <button class="viewbtn" id="viewWorldBtn" type="button">🌏 台灣看世界</button>
   <button class="viewbtn" id="viewIntlBtn" type="button">🌍 國際視角</button>
 </div>
 <nav class="tabs">{{TABS}}</nav>
 <main>
   <div id="view-stance" class="stance-grid">{{COLUMNS}}</div>
   <div id="view-events" hidden>{{EVENTS}}</div>
+  <div id="view-world" hidden>
+    <p class="intl-note">台灣各家媒體(不分立場)標成「兩岸國際」的新聞放在一起,圓點顏色是該媒體在三欄對照裡的立場(綠/藍/中間)。</p>
+    {{WORLD}}
+  </div>
   <div id="view-intl" class="intl-grid" hidden>
     <p class="intl-note" style="grid-column: 1/-1;">原文英文,不翻譯,涵蓋非英美媒體的觀點(日本、韓國、香港、印度、中東、以色列、新加坡、印尼、非洲、阿根廷、俄羅斯獨立媒體),僅供對照參考。</p>
     {{INTL}}
@@ -163,7 +170,7 @@ td { padding: 3px 12px 3px 0; }
       });
       card.hidden = shown === 0;
     });
-    document.querySelectorAll('#view-intl .col').forEach(function (col) {
+    document.querySelectorAll('#view-world .col, #view-intl .col').forEach(function (col) {
       var shown = 0;
       col.querySelectorAll('li[data-topic]').forEach(function (li) {
         var on = matches(li);
@@ -177,6 +184,7 @@ td { padding: 3px 12px 3px 0; }
   var views = [
     { btn: document.getElementById('viewStanceBtn'), view: document.getElementById('view-stance') },
     { btn: document.getElementById('viewEventsBtn'), view: document.getElementById('view-events') },
+    { btn: document.getElementById('viewWorldBtn'), view: document.getElementById('view-world') },
     { btn: document.getElementById('viewIntlBtn'), view: document.getElementById('view-intl') },
   ];
   views.forEach(function (v) {
