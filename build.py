@@ -24,6 +24,10 @@ MAX_PER_SOURCE = 60
 UA = "Mozilla/5.0 (compatible; mynews-rss-reader/1.0)"
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
 
+# 國際視角(外媒)標題翻譯:每個來源只翻譯最新的這麼多則,控制 API 用量跟時間。
+TRANSLATE_PER_SOURCE_LIMIT = 20
+TRANSLATE_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5")
+
 
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
@@ -228,14 +232,60 @@ def hot_badge(e, i):
     return ""
 
 
+def translate_titles(titles):
+    """把一批標題翻成繁體中文,回傳對應順序的翻譯(翻不出來的是 None)。
+
+    用 Anthropic API,需要環境變數 ANTHROPIC_API_KEY(GitHub repo secret)。
+    沒設定 key、或 API 呼叫失敗,就整批回傳 None,不讓整個流程失敗,頁面上
+    只是不顯示翻譯而已。
+    """
+    api_key = os.environ.get("ANTHROPIC_API_KEY")
+    if not api_key or not titles:
+        return [None] * len(titles)
+    numbered = "\n".join("%d. %s" % (idx + 1, t) for idx, t in enumerate(titles))
+    prompt = (
+        "把下面的新聞標題翻譯成繁體中文,維持原本的編號順序,每行輸出"
+        "「編號. 翻譯」,不要加任何其他說明、引號或前言:\n\n" + numbered
+    )
+    body = json.dumps({
+        "model": TRANSLATE_MODEL,
+        "max_tokens": 4096,
+        "messages": [{"role": "user", "content": prompt}],
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.anthropic.com/v1/messages",
+        data=body,
+        headers={
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            resp = json.loads(r.read())
+        text = resp["content"][0]["text"]
+    except Exception as e:  # noqa: BLE001
+        print("翻譯失敗,略過:%s: %s" % (type(e).__name__, e))
+        return [None] * len(titles)
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r"^\s*(\d+)[.\)、]\s*(.+?)\s*$", line)
+        if m:
+            out[int(m.group(1))] = m.group(2)
+    return [out.get(idx + 1) for idx in range(len(titles))]
+
+
 def li_html(e, i, extra_cls=""):
+    zh = i.get("title_zh")
+    zh_html = '<div class="title-zh">%s</div>' % e(zh) if zh else ""
     return (
         '<li data-topic="%s" data-source="%s" data-ts="%s" data-title="%s" class="%s">'
-        '<a href="%s" target="_blank" rel="noopener">%s</a>%s'
+        '<a href="%s" target="_blank" rel="noopener">%s</a>%s%s'
         '<div class="meta"><b>%s</b> · %s · <time data-ts="%s">%s</time></div></li>'
         % (
             e(i["topic"]), e(i["source"]), i["ts"] or "", e(i["title"].lower()), extra_cls,
-            e(i["link"]), e(i["title"]), hot_badge(e, i),
+            e(i["link"]), e(i["title"]), hot_badge(e, i), zh_html,
             e(i["source"]), e(i["topic"]), i["ts"] or "", fmt_time(i["ts"]),
         )
     )
@@ -371,6 +421,28 @@ def main():
     items = [i for r in results for i in r[0]]
     statuses = [r[1] for r in results]
     items = cluster_events(items)
+
+    # 國際視角(外媒)標題加中文翻譯,只翻每家最新的 N 則,控制用量。
+    by_source = {}
+    for i in items:
+        if i["stance"] == "intl":
+            by_source.setdefault(i["source"], []).append(i)
+    to_translate = []
+    for lst in by_source.values():
+        lst.sort(key=lambda x: x["ts"] or 0, reverse=True)
+        to_translate.extend(lst[:TRANSLATE_PER_SOURCE_LIMIT])
+    if to_translate:
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            translations = translate_titles([i["title"] for i in to_translate])
+            n_ok = 0
+            for i, zh in zip(to_translate, translations):
+                if zh:
+                    i["title_zh"] = zh
+                    n_ok += 1
+            print("翻譯:%d/%d 則成功" % (n_ok, len(to_translate)))
+        else:
+            print("翻譯略過:沒有設定 ANTHROPIC_API_KEY")
+
     built_at = datetime.now(TPE).strftime("%Y-%m-%d %H:%M")
 
     os.makedirs(OUT_DIR, exist_ok=True)
