@@ -264,7 +264,18 @@ def translate_titles(titles):
     try:
         with urllib.request.urlopen(req, timeout=90) as r:
             resp = json.loads(r.read())
-        text = resp["content"][0]["text"]
+        blocks = resp.get("content") or []
+        text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+        if not text:
+            raise ValueError("回應裡沒有文字內容:%s" % json.dumps(resp)[:500])
+    except urllib.error.HTTPError as e:  # noqa: BLE001
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", "replace")[:500]
+        except Exception:  # noqa: BLE001
+            pass
+        print("翻譯失敗,略過:HTTP %s %s" % (e.code, detail))
+        return [None] * len(titles)
     except Exception as e:  # noqa: BLE001
         print("翻譯失敗,略過:%s: %s" % (type(e).__name__, e))
         return [None] * len(titles)
