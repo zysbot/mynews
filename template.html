@@ -72,6 +72,10 @@ li a:hover { text-decoration: underline; }
 .event li { display: flex; align-items: baseline; gap: 8px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .dot.green { background: var(--green); } .dot.blue { background: var(--blue); } .dot.center { background: var(--center); }
+#view-intl[hidden] { display: none; }
+.intl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.col.intl h2 { border-left: 4px solid var(--muted); font-size: 19px; }
+.intl-note { color: var(--muted); font-size: 16px; margin: 0 0 12px; }
 footer { max-width: 1400px; margin: 0 auto; padding: 8px 16px 40px; color: var(--muted); font-size: 17px; }
 details { margin-top: 10px; }
 table { border-collapse: collapse; margin-top: 8px; }
@@ -92,15 +96,20 @@ td { padding: 3px 12px 3px 0; }
   <select id="sourceSel">{{SOURCE_OPTS}}</select>
   <button class="viewbtn on" id="viewStanceBtn" type="button">依立場</button>
   <button class="viewbtn" id="viewEventsBtn" type="button">🔥 熱門議題</button>
+  <button class="viewbtn" id="viewIntlBtn" type="button">🌍 國際視角</button>
 </div>
 <nav class="tabs">{{TABS}}</nav>
 <main>
   <div id="view-stance" class="stance-grid">{{COLUMNS}}</div>
   <div id="view-events" hidden>{{EVENTS}}</div>
+  <div id="view-intl" class="intl-grid" hidden>
+    <p class="intl-note" style="grid-column: 1/-1;">原文英文,不翻譯,涵蓋非英美媒體的觀點(日本、韓國、香港、印度、中東、以色列、新加坡、印尼、非洲、阿根廷、俄羅斯獨立媒體),僅供對照參考。</p>
+    {{INTL}}
+  </div>
 </main>
 <footer>
   <p>立場分欄是常見的媒體傾向粗略歸類,只是方便對照不同角度的報導,不是對任何媒體的評價。</p>
-  <p>主題分類:有分版 RSS 的來源(自由時報、中央社)直接用媒體自己的版別;其他來源用標題關鍵字自動判斷,難免有歸錯,判斷不出來的放「其他」。</p>
+  <p>主題分類:有分版 RSS 的來源(自由時報、中央社)直接用媒體自己的版別;其他來源用標題關鍵字自動判斷,難免有歸錯,判斷不出來的放「其他」。「國際視角」的英文標題改用英文關鍵字判斷,一樣難免有歸錯。</p>
   <p>🔥 熱門標記與「熱門議題」分組,是用標題文字相似度粗略判斷不同媒體是不是在報同一件事,不是真的語意理解,抓得到用詞接近的同一事件,抓不到用詞差很多的同一則新聞,僅供參考。</p>
   <details>
     <summary>各來源抓取狀況</summary>
@@ -154,19 +163,29 @@ td { padding: 3px 12px 3px 0; }
       });
       card.hidden = shown === 0;
     });
+    document.querySelectorAll('#view-intl .col').forEach(function (col) {
+      var shown = 0;
+      col.querySelectorAll('li[data-topic]').forEach(function (li) {
+        var on = matches(li);
+        li.hidden = !on; if (on) shown++;
+      });
+      var empty = col.querySelector('.empty');
+      if (empty) empty.hidden = shown > 0;
+    });
   }
 
-  var stanceBtn = document.getElementById('viewStanceBtn');
-  var eventsBtn = document.getElementById('viewEventsBtn');
-  stanceBtn.addEventListener('click', function () {
-    stanceBtn.classList.add('on'); eventsBtn.classList.remove('on');
-    document.getElementById('view-stance').hidden = false;
-    document.getElementById('view-events').hidden = true;
-  });
-  eventsBtn.addEventListener('click', function () {
-    eventsBtn.classList.add('on'); stanceBtn.classList.remove('on');
-    document.getElementById('view-stance').hidden = true;
-    document.getElementById('view-events').hidden = false;
+  var views = [
+    { btn: document.getElementById('viewStanceBtn'), view: document.getElementById('view-stance') },
+    { btn: document.getElementById('viewEventsBtn'), view: document.getElementById('view-events') },
+    { btn: document.getElementById('viewIntlBtn'), view: document.getElementById('view-intl') },
+  ];
+  views.forEach(function (v) {
+    v.btn.addEventListener('click', function () {
+      views.forEach(function (o) {
+        o.btn.classList.toggle('on', o === v);
+        o.view.hidden = o !== v;
+      });
+    });
   });
 
   // 深色模式手動切換(預設跟系統,按過一次之後記住選擇)

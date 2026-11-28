@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import feedparser
 
-from sources import KEYWORDS, SOURCES, STANCES, TOPICS
+from sources import EN_KEYWORDS, INTL_SOURCES, KEYWORDS, SOURCES, STANCES, TOPICS
 
 TPE = timezone(timedelta(hours=8))
 MAX_AGE_HOURS = 36
@@ -57,6 +57,11 @@ def classify(title, hint):
     for topic, words in KEYWORDS:
         for w in words:
             if w in title:
+                return topic
+    low = title.lower()
+    for topic, words in EN_KEYWORDS:
+        for w in words:
+            if w in low:
                 return topic
     return "其他"
 
@@ -130,10 +135,23 @@ def fmt_time(ts):
 
 
 _STOP = set("的了是我你他她我們你們他們這那在和與及或有也就都被將把對於為被說指出表示今天昨天報導新聞")
+_EN_STOP = set((
+    "the a an of in on at to for and or is are was were with as by from that this "
+    "after before over amid its his her their about into out up down says said will "
+    "has have had be been not no new more most".split()
+))
 
 
 def shingles(title):
-    """標題的字元 2-gram 集合,用來粗略判斷兩則標題是不是在講同一件事。"""
+    """粗略判斷兩則標題是不是在講同一件事用的集合。
+
+    中文標題用字元 2-gram(單一中文字沒什麼意義,2-gram 比較能抓到詞);英文標題改用
+    單字(去掉虛字),因為英文字母 2-gram 到處都是,幾乎任兩句話都會重疊,拿來比對不準。
+    """
+    if re.search(r"[A-Za-z]", title) and not re.search(r"[一-鿿]", title):
+        words = [w.lower() for w in re.findall(r"[A-Za-z0-9']+", title)]
+        words = [w for w in words if w not in _EN_STOP and len(w) > 1]
+        return set(words) or {title.lower()}
     s = re.sub(r"[\s\W]+", "", title)
     s = "".join(c for c in s if c not in _STOP)
     return {s[i:i + 2] for i in range(len(s) - 1)} or {s}
@@ -242,6 +260,20 @@ def render(items, statuses, built_at):
             % (key, e(label), e("、".join(names)), "".join(lis) or "<li>目前沒有抓到新聞</li>")
         )
 
+    intl_cols = []
+    for s in INTL_SOURCES:
+        s_items = sorted(
+            (i for i in items if i["stance"] == "intl" and i["source"] == s["name"]),
+            key=lambda x: x["ts"] or 0, reverse=True,
+        )
+        lis = [li_html(e, i) for i in s_items]
+        intl_cols.append(
+            '<section class="col intl"><h2>%s</h2><p class="srcs">%s</p><ul>%s</ul>'
+            '<p class="empty" hidden>這家目前沒有新聞(可能原文 RSS 失效)</p></section>'
+            % (e(s["name"]), e(s["region"]), "".join(lis) or "<li>目前沒有抓到新聞</li>")
+        )
+    intl_html = "".join(intl_cols)
+
     # 熱門議題(依事件分組):只列有 2 家以上媒體報的事件,各家標題用淡色分隔線排在一起對照。
     seen_cluster = set()
     clusters = []
@@ -299,6 +331,7 @@ def render(items, statuses, built_at):
         tpl.replace("{{BUILT_AT}}", built_at)
         .replace("{{TABS}}", "".join(buttons))
         .replace("{{COLUMNS}}", "".join(cols))
+        .replace("{{INTL}}", intl_html)
         .replace("{{EVENTS}}", events_html)
         .replace("{{SOURCE_OPTS}}", "".join(sources_opts))
         .replace("{{STATUS_ROWS}}", "".join(rows))
@@ -307,8 +340,9 @@ def render(items, statuses, built_at):
 
 
 def main():
+    all_sources = SOURCES + INTL_SOURCES
     with ThreadPoolExecutor(max_workers=8) as ex:
-        results = list(ex.map(collect, SOURCES))
+        results = list(ex.map(collect, all_sources))
     items = [i for r in results for i in r[0]]
     statuses = [r[1] for r in results]
     items = cluster_events(items)

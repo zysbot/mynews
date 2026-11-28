@@ -119,6 +119,88 @@ SOURCES = [
     },
 ]
 
+# 國際視角(英文媒體):非英美語文明區的觀點,原文英文,不翻譯。
+# stance 是 "intl",不放進三欄立場對照,而是放在頁面下方單獨一區。
+INTL_SOURCES = [
+    {
+        "name": "NHK World",
+        "stance": "intl",
+        "region": "日本",
+        "feeds": [("https://www3.nhk.or.jp/nhkworld/en/news/all.xml", None)],
+        "fallback": gnews("nhk.or.jp/nhkworld"),
+    },
+    {
+        "name": "Korea JoongAng Daily",
+        "stance": "intl",
+        "region": "韓國",
+        "feeds": [("https://koreajoongangdaily.joins.com/rss", None)],
+        "fallback": gnews("koreajoongangdaily.joins.com"),
+    },
+    {
+        "name": "South China Morning Post",
+        "stance": "intl",
+        "region": "香港",
+        "feeds": [("https://www.scmp.com/rss/91/feed", None)],
+        "fallback": gnews("scmp.com"),
+    },
+    {
+        "name": "The Hindu",
+        "stance": "intl",
+        "region": "印度",
+        "feeds": [("https://www.thehindu.com/feeder/default.rss", None)],
+        "fallback": gnews("thehindu.com"),
+    },
+    {
+        "name": "Al Jazeera English",
+        "stance": "intl",
+        "region": "中東",
+        "feeds": [("https://www.aljazeera.com/xml/rss/all.xml", None)],
+        "fallback": gnews("aljazeera.com"),
+    },
+    {
+        "name": "The Times of Israel",
+        "stance": "intl",
+        "region": "以色列",
+        "feeds": [("https://www.timesofisrael.com/feed/", None)],
+        "fallback": gnews("timesofisrael.com"),
+    },
+    {
+        "name": "The Straits Times",
+        "stance": "intl",
+        "region": "新加坡",
+        "feeds": [("https://www.straitstimes.com/news/singapore/rss.xml", None)],
+        "fallback": gnews("straitstimes.com"),
+    },
+    {
+        "name": "The Jakarta Post",
+        "stance": "intl",
+        "region": "印尼",
+        "feeds": [("https://www.thejakartapost.com/rss", None)],
+        "fallback": gnews("thejakartapost.com"),
+    },
+    {
+        "name": "AllAfrica",
+        "stance": "intl",
+        "region": "非洲",
+        "feeds": [("https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf", None)],
+        "fallback": gnews("allafrica.com"),
+    },
+    {
+        "name": "Buenos Aires Times",
+        "stance": "intl",
+        "region": "阿根廷",
+        "feeds": [("https://www.batimes.com.ar/feed", None)],
+        "fallback": gnews("batimes.com.ar"),
+    },
+    {
+        "name": "The Moscow Times",
+        "stance": "intl",
+        "region": "俄羅斯",
+        "feeds": [("https://www.themoscowtimes.com/rss/news", None)],
+        "fallback": gnews("themoscowtimes.com"),
+    },
+]
+
 # 關鍵字主題判斷:依序比對,先命中先算。
 KEYWORDS = [
     ("兩岸國際", ["中國", "中共", "北京", "習近平", "解放軍", "陸委會", "兩岸", "美國", "川普", "拜登",
@@ -134,4 +216,22 @@ KEYWORDS = [
             "地檢署", "逮捕", "命案", "颱風", "地震", "氣象", "豪雨"]),
     ("文化生活", ["電影", "音樂", "演唱會", "藝人", "展覽", "文化", "棒球", "運動", "旅遊", "美食",
               "健康", "醫師", "教育", "學校"]),
+]
+
+# 國際視角來源是英文標題,中文關鍵字比對不到,所以另外用一套英文關鍵字簡單判斷主題。
+# 一樣是粗略判斷,難免有歸錯,判斷不出來的放「其他」。
+EN_KEYWORDS = [
+    ("政治", ["election", "president", "parliament", "government", "minister", "senate",
+            "congress", "vote", "coup", "political party", "cabinet", "impeach"]),
+    ("兩岸國際", ["china", "taiwan", "beijing", "ukraine", "russia", "israel", "gaza", "hamas",
+              "palestin", "nato", "united nations", "diplomat", "border", "war", "summit",
+              "trump", "biden", "sanction"]),
+    ("科技", ["ai ", "artificial intelligence", "chip", "semiconductor", "tech", "startup",
+            "cyber", "app", "robot", "software"]),
+    ("經濟產業", ["economy", "market", "stock", "inflation", "trade", "tariff", "gdp", "bank",
+              "currency", "export", "import", "oil price", "investor", "budget"]),
+    ("社會", ["police", "court", "arrest", "killed", "death", "crash", "fire", "earthquake",
+            "storm", "flood", "typhoon", "disaster", "crime", "protest"]),
+    ("文化生活", ["film", "music", "concert", "festival", "sport", "football", "olympic",
+              "tourism", "health", "school", "university"]),
 ]
