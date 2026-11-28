@@ -76,7 +76,11 @@ li a:hover { text-decoration: underline; }
 .intl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .col.intl h2 { border-left: 4px solid var(--muted); font-size: 23px; }
 .intl-note { color: var(--muted); font-size: 20px; margin: 0 0 12px; }
-.title-zh { color: var(--text); opacity: .8; font-size: 0.82em; margin-top: 2px; }
+.title-orig { color: var(--muted); opacity: .85; font-size: 0.78em; margin-top: 2px; }
+.flag { margin-right: 5px; }
+.intl-events { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; margin-bottom: 4px; }
+.intl-events h2 { font-size: 23px; margin: 0; }
+.intl-events .event li { display: flex; align-items: baseline; gap: 8px; }
 #view-world[hidden] { display: none; }
 .col.intl-wide li { display: flex; align-items: baseline; gap: 8px; }
 footer { max-width: 1400px; margin: 0 auto; padding: 8px 16px 40px; color: var(--muted); font-size: 21px; }
@@ -111,7 +115,7 @@ td { padding: 3px 12px 3px 0; }
     {{WORLD}}
   </div>
   <div id="view-intl" class="intl-grid" hidden>
-    <p class="intl-note" style="grid-column: 1/-1;">涵蓋非英美媒體的觀點(日本、韓國、香港、印度、中東、以色列、新加坡、印尼、非洲、阿根廷、俄羅斯獨立媒體),僅供對照參考。標題連結到原文,下方小字是 AI 翻譯的中文,翻譯難免有誤差,以原文為準。</p>
+    <p class="intl-note" style="grid-column: 1/-1;">涵蓋非英美媒體的觀點,依國家/地區分組(日本、韓國、香港、印度、中東、以色列、新加坡、印尼、非洲、阿根廷、俄羅斯獨立媒體),僅供對照參考。標題主要顯示 AI 翻譯的中文,下方小字是原文,翻譯難免有誤差,以原文為準,點標題一樣會開到原文網站。多家外媒同時報導同一事件時,會在最上面獨立列出對照。</p>
     {{INTL}}
   </div>
 </main>
@@ -163,7 +167,7 @@ td { padding: 3px 12px 3px 0; }
       var empty = col.querySelector('.empty');
       if (empty) empty.hidden = shown > 0;
     });
-    document.querySelectorAll('#view-events .event').forEach(function (card) {
+    document.querySelectorAll('#view-events .event, #view-intl .event').forEach(function (card) {
       var shown = 0;
       card.querySelectorAll('li[data-topic]').forEach(function (li) {
         var on = matches(li);

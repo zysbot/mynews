@@ -125,6 +125,7 @@ def collect(source):
             "source": source["name"],
             "stance": source["stance"],
             "topic": classify(title, hint),
+            "flag": source.get("flag"),
         })
     items.sort(key=lambda x: x["ts"] or 0, reverse=True)
     items = items[:MAX_PER_SOURCE]
@@ -288,15 +289,30 @@ def translate_titles(titles):
 
 
 def li_html(e, i, extra_cls=""):
-    zh = i.get("title_zh")
-    zh_html = '<div class="title-zh">%s</div>' % e(zh) if zh else ""
     return (
         '<li data-topic="%s" data-source="%s" data-ts="%s" data-title="%s" class="%s">'
-        '<a href="%s" target="_blank" rel="noopener">%s</a>%s%s'
+        '<a href="%s" target="_blank" rel="noopener">%s</a>%s'
         '<div class="meta"><b>%s</b> · %s · <time data-ts="%s">%s</time></div></li>'
         % (
             e(i["topic"]), e(i["source"]), i["ts"] or "", e(i["title"].lower()), extra_cls,
-            e(i["link"]), e(i["title"]), hot_badge(e, i), zh_html,
+            e(i["link"]), e(i["title"]), hot_badge(e, i),
+            e(i["source"]), e(i["topic"]), i["ts"] or "", fmt_time(i["ts"]),
+        )
+    )
+
+
+def intl_li_html(e, i):
+    """國際視角列表項目:中文翻譯當主標題(較大),原文縮小變灰色輔助;國旗標國家。"""
+    zh = i.get("title_zh")
+    primary = zh or i["title"]
+    orig_html = '<div class="title-orig">%s</div>' % e(i["title"]) if zh else ""
+    return (
+        '<li data-topic="%s" data-source="%s" data-ts="%s" data-title="%s">'
+        '<a href="%s" target="_blank" rel="noopener"><span class="flag">%s</span>%s</a>%s%s'
+        '<div class="meta"><b>%s</b> · %s · <time data-ts="%s">%s</time></div></li>'
+        % (
+            e(i["topic"]), e(i["source"]), i["ts"] or "", e(i["title"].lower()),
+            e(i["link"]), i.get("flag") or "", e(primary), hot_badge(e, i), orig_html,
             e(i["source"]), e(i["topic"]), i["ts"] or "", fmt_time(i["ts"]),
         )
     )
@@ -345,19 +361,73 @@ def render(items, statuses, built_at):
         % ("".join(world_lis) or "<li>目前沒有抓到國際新聞</li>")
     )
 
-    intl_cols = []
+    # 國際視角:按國家/地區分組(同地區若有多家媒體會放在同一區塊),而非逐家媒體列表。
+    intl_regions = []
+    seen_region = set()
     for s in INTL_SOURCES:
-        s_items = sorted(
-            (i for i in items if i["stance"] == "intl" and i["source"] == s["name"]),
+        if s["region"] not in seen_region:
+            seen_region.add(s["region"])
+            intl_regions.append(s["region"])
+
+    intl_cols = []
+    for region in intl_regions:
+        region_sources = [s for s in INTL_SOURCES if s["region"] == region]
+        flag = region_sources[0].get("flag", "")
+        names = [s["name"] for s in region_sources]
+        region_items = sorted(
+            (i for i in items if i["stance"] == "intl" and i["source"] in names),
             key=lambda x: x["ts"] or 0, reverse=True,
         )
-        lis = [li_html(e, i) for i in s_items]
+        lis = [intl_li_html(e, i) for i in region_items]
         intl_cols.append(
-            '<section class="col intl"><h2>%s</h2><p class="srcs">%s</p><ul>%s</ul>'
-            '<p class="empty" hidden>這家目前沒有新聞(可能原文 RSS 失效)</p></section>'
-            % (e(s["name"]), e(s["region"]), "".join(lis) or "<li>目前沒有抓到新聞</li>")
+            '<section class="col intl"><h2>%s %s</h2><p class="srcs">%s</p><ul>%s</ul>'
+            '<p class="empty" hidden>這個地區目前沒有新聞(可能原文 RSS 失效)</p></section>'
+            % (flag, e(region), e("、".join(names)), "".join(lis) or "<li>目前沒有抓到新聞</li>")
         )
-    intl_html = "".join(intl_cols)
+
+    # 同一事件被多家外媒報導時,比照「熱門議題」做法,另外列出對照卡片。
+    intl_seen_cluster = set()
+    intl_clusters = []
+    for i in items:
+        if i["stance"] != "intl":
+            continue
+        cid = tuple(sorted(i.get("cluster_members", [])))
+        if len(cid) < 2 or cid in intl_seen_cluster:
+            continue
+        members_objs = [items[m] for m in cid]
+        if not all(m["stance"] == "intl" for m in members_objs):
+            continue
+        intl_seen_cluster.add(cid)
+        intl_clusters.append(sorted(members_objs, key=lambda x: x["ts"] or 0, reverse=True))
+    intl_clusters.sort(key=lambda ms: (len(ms), max(m["ts"] or 0 for m in ms)), reverse=True)
+
+    intl_event_cards = []
+    for members in intl_clusters:
+        rows_html = []
+        for m in members:
+            primary = m.get("title_zh") or m["title"]
+            rows_html.append(
+                '<li data-topic="%s" data-source="%s" data-ts="%s" data-title="%s">'
+                '<span class="flag">%s</span>'
+                '<a href="%s" target="_blank" rel="noopener">%s</a>'
+                '<div class="meta"><b>%s</b> · <time data-ts="%s">%s</time></div></li>'
+                % (
+                    e(m["topic"]), e(m["source"]), m["ts"] or "", e(m["title"].lower()),
+                    m.get("flag") or "", e(m["link"]), e(primary),
+                    e(m["source"]), m["ts"] or "", fmt_time(m["ts"]),
+                )
+            )
+        intl_event_cards.append(
+            '<section class="event" data-topic="%s">'
+            '<h3>🔥 %d 家外媒同步報導</h3><ul>%s</ul></section>'
+            % (e(members[0]["topic"]), len(members), "".join(rows_html))
+        )
+    intl_events_html = (
+        '<section class="intl-events"><h2>🔥 多家外媒同步報導</h2>%s</section>' % "".join(intl_event_cards)
+        if intl_event_cards else ""
+    )
+
+    intl_html = intl_events_html + "".join(intl_cols)
 
     # 熱門議題(依事件分組):只列有 2 家以上媒體報的事件,各家標題用淡色分隔線排在一起對照。
     seen_cluster = set()
