@@ -1,0 +1,31 @@
+name: 暫時:分支試抓(不部署)
+on:
+  push:
+    branches: ["claude/**"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python build.py
+      - run: |
+          python - <<'PY'
+          import re, html
+          h = open("site/index.html", encoding="utf-8").read()
+          mix = h[h.index('id="view-mix"'):h.index('id="view-stance"')]
+          lis = re.findall(r'<li data-topic="([^"]+)".*?rel="noopener">([^<]+)</a>(.*?)</li>', mix, re.S)
+          print("綜合精選則數", len(lis))
+          for t, title, rest in lis[:80]:
+              b = re.search(r"<b>([^<]+)</b>", rest).group(1)
+              also = re.search(r'class="also"[^>]*>([^<]+)', rest)
+              print("[%s] %s (%s) %s" % (t, html.unescape(title), b, also.group(1) if also else ""))
+          print(re.search(r'<nav class="tabs">(.*?)</nav>', h).group(1))
+          for k in ("green", "blue", "center"):
+              col = h[h.index('class="col %s"' % k):]
+              col = col[:col.index("</section>")]
+              print(k, "欄則數", col.count("<li "))
+          PY
