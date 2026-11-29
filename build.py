@@ -81,6 +81,8 @@ def clean_title(title, is_gnews):
         title = re.sub(r"\s+-\s+[^-]{1,30}$", "", title)
         # 有些媒體在 Google 新聞的標題後面還會帶分類,例如「…- 上市櫃」「…- 其他」
         title = re.sub(r"\s*-\s*[^-\s]{1,5}$", "", title).strip()
+        # 有些標題後面接「｜TVBS新聞 @TVBSNEWS01 │ TVBS新聞網」這類網站名稱
+        title = re.sub(r"\s*[｜│|][^｜│|]*(新聞|News|NEWS|@)[^｜│|]*([｜│|].*)?$", "", title).strip()
     return title
 
 
