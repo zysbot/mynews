@@ -58,10 +58,15 @@ def entry_time(e):
 def classify(title, hint):
     if hint:
         return hint
+    # 算每個主題命中幾個關鍵字,命中最多的勝出(平手時照 KEYWORDS 順序);
+    # 比「先命中先算」準,例如「民進黨台東3席縣議員全壘打」政治 2 個、運動 1 個,會歸到政治。
+    best, best_n = None, 0
     for topic, words in KEYWORDS:
-        for w in words:
-            if w in title:
-                return topic
+        n = sum(1 for w in words if w in title)
+        if n > best_n:
+            best, best_n = topic, n
+    if best:
+        return best
     low = title.lower()
     for topic, words in EN_KEYWORDS:
         for w in words:
@@ -74,7 +79,14 @@ def clean_title(title, is_gnews):
     title = html.unescape(re.sub(r"<[^>]+>", "", title or "")).strip()
     if is_gnews:
         title = re.sub(r"\s+-\s+[^-]{1,30}$", "", title)
+        # 有些媒體在 Google 新聞的標題後面還會帶分類,例如「…- 上市櫃」「…- 其他」
+        title = re.sub(r"\s*-\s*[^-\s]{1,5}$", "", title).strip()
     return title
+
+
+def is_junk(title):
+    """不是單一則新聞的項目(例如三立的「XX相關報導」標籤頁、直播頁)。"""
+    return title.endswith("相關報導") or title.endswith("懶人包") or len(title) < 8
 
 
 SAME_SOURCE_DUP_THRESHOLD = 0.75
@@ -90,7 +102,7 @@ def to_items(raw, source, now):
     for e, hint, is_gnews in raw:
         link = e.get("link")
         title = clean_title(e.get("title"), is_gnews)
-        if not link or not title or title in seen:
+        if not link or not title or title in seen or is_junk(title):
             continue
         ts = entry_time(e)
         if ts and now - ts > MAX_AGE_HOURS * 3600:
