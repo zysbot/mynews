@@ -21,7 +21,7 @@ from sources import EN_KEYWORDS, INTL_SOURCES, KEYWORDS, SOURCES, STANCES, TOPIC
 
 TPE = timezone(timedelta(hours=8))
 MAX_AGE_HOURS = 36
-MAX_PER_SOURCE = 60
+MAX_PER_SOURCE = 50
 UA = "Mozilla/5.0 (compatible; mynews-rss-reader/1.0)"
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
 
@@ -59,10 +59,15 @@ def entry_time(e):
 def classify(title, hint):
     if hint:
         return hint
+    # 算每個主題命中幾個關鍵字,命中最多的勝出(平手時照 KEYWORDS 順序);
+    # 比「先命中先算」準,例如「民進黨台東3席縣議員全壘打」政治 2 個、運動 1 個,會歸到政治。
+    best, best_n = None, 0
     for topic, words in KEYWORDS:
-        for w in words:
-            if w in title:
-                return topic
+        n = sum(1 for w in words if w in title)
+        if n > best_n:
+            best, best_n = topic, n
+    if best:
+        return best
     low = title.lower()
     for topic, words in EN_KEYWORDS:
         for w in words:
@@ -75,20 +80,41 @@ def clean_title(title, is_gnews):
     title = html.unescape(re.sub(r"<[^>]+>", "", title or "")).strip()
     if is_gnews:
         title = re.sub(r"\s+-\s+[^-]{1,30}$", "", title)
+        # 有些媒體在 Google 新聞的標題後面還會帶分類,例如「…- 上市櫃」「…- 其他」
+        title = re.sub(r"\s*-\s*[^-\s]{1,5}$", "", title).strip()
+        # 有些標題後面接「｜TVBS新聞 @TVBSNEWS01 │ TVBS新聞網」這類網站名稱
+        title = re.sub(r"\s*[｜│|][^｜│|]*(新聞|News|NEWS|@)[^｜│|]*([｜│|].*)?$", "", title).strip()
     return title
 
 
+def is_junk(title):
+    """不是單一則新聞的項目(例如三立的「XX相關報導」標籤頁、直播頁)。"""
+    return title.endswith("相關報導") or title.endswith("懶人包") or len(title) < 8
+
+
+SAME_SOURCE_DUP_THRESHOLD = 0.75
+
+
 def to_items(raw, source, now):
-    items, seen = [], set()
+    """篩掉沒連結、太舊、重複的項目。
+
+    同一家媒體常把同一則新聞放在好幾個分版 RSS,或改個字重發一次,所以除了標題
+    完全相同,標題非常接近的(相似度 >= SAME_SOURCE_DUP_THRESHOLD)也只留第一則。
+    """
+    items, seen, seen_sh = [], set(), []
     for e, hint, is_gnews in raw:
         link = e.get("link")
         title = clean_title(e.get("title"), is_gnews)
-        if not link or not title or title in seen:
+        if not link or not title or title in seen or is_junk(title):
             continue
         ts = entry_time(e)
         if ts and now - ts > MAX_AGE_HOURS * 3600:
             continue
+        sh = shingles(title)
+        if any(similar(sh, o) >= SAME_SOURCE_DUP_THRESHOLD for o in seen_sh):
+            continue
         seen.add(title)
+        seen_sh.append(sh)
         items.append((e, hint, is_gnews, link, title, ts))
     return items
 
@@ -127,6 +153,7 @@ def collect(source):
             "stance": source["stance"],
             "topic": classify(title, hint),
             "flag": source.get("flag"),
+            "gnews": is_gnews,
         })
     items.sort(key=lambda x: x["ts"] or 0, reverse=True)
     items = items[:MAX_PER_SOURCE]
@@ -184,48 +211,108 @@ def cluster_events(items):
 
     這是粗略的文字相似度比對(字元 2-gram 重疊),不是真的語意理解,抓得到
     標題用詞接近的同一事件,抓不到用詞差很多但其實是同一則的新聞。
+
+    來源變多之後,單純「A 像 B、B 像 C 就把 ABC 併成一群」很容易一路串成一大串
+    不相干的新聞,所以改成:依時間由新到舊,每則新聞只加入「跟群裡某則別家報導
+    夠像,而且跟這群第一則也至少有一半像」的群;都不符合就自己開一群。
     """
     n = len(items)
-    parent = list(range(n))
-
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    def union(x, y):
-        x, y = find(x), find(y)
-        if x != y:
-            parent[max(x, y)] = min(x, y)
-
-    # 不同媒體對同一則新聞分類常常不一致(關鍵字判斷難免有差),所以比對時不限制同主題,
-    # 只看標題相似度跟時間接近程度。
+    order = sorted(range(n), key=lambda i: items[i]["ts"] or 0, reverse=True)
     shing = [shingles(i["title"]) for i in items]
-    for ia in range(n):
-        for ib in range(ia + 1, n):
-            if items[ia]["source"] == items[ib]["source"]:
+    clusters = []  # 每群:[成員 index...],第一個是種子
+    assign = [None] * n
+    for ia in order:
+        ta = items[ia]["ts"]
+        best, best_sim = None, 0.0
+        for ci, members in enumerate(clusters):
+            seed = members[0]
+            ts_seed = items[seed]["ts"]
+            if ta and ts_seed and abs(ta - ts_seed) > CLUSTER_WINDOW_HOURS * 3600:
                 continue
-            ta, tb = items[ia]["ts"], items[ib]["ts"]
-            if ta and tb and abs(ta - tb) > CLUSTER_WINDOW_HOURS * 3600:
+            if similar(shing[ia], shing[seed]) < CLUSTER_THRESHOLD / 2:
                 continue
-            if similar(shing[ia], shing[ib]) >= CLUSTER_THRESHOLD:
-                union(ia, ib)
+            top = 0.0
+            for m in members:
+                if items[m]["source"] == items[ia]["source"]:
+                    continue
+                sim = similar(shing[ia], shing[m])
+                if sim > top:
+                    top = sim
+            if top >= CLUSTER_THRESHOLD and top > best_sim:
+                best, best_sim = ci, top
+        if best is None:
+            clusters.append([ia])
+            assign[ia] = len(clusters) - 1
+        else:
+            clusters[best].append(ia)
+            assign[ia] = best
 
-    groups = {}
-    for idx in range(n):
-        groups.setdefault(find(idx), []).append(idx)
-
-    for members in groups.values():
+    for cid, members in enumerate(clusters):
+        members.sort()
         sources = sorted({items[i]["source"] for i in members})
         count = len(sources)
-        rep = max(members, key=lambda i: items[i]["ts"] or 0)
+        rep = pick_rep(items, members)
         for i in members:
+            items[i]["cluster_id"] = cid
             items[i]["cluster_count"] = count
             items[i]["cluster_sources"] = sources
             items[i]["cluster_rep"] = i == rep
             items[i]["cluster_members"] = members
     return items
+
+
+def pick_rep(items, members):
+    """一群裡挑一則代表:優先挑有官方 RSS 連結的(不經 Google 轉址),再挑最早發的(通常是原始報導)。"""
+    return min(members, key=lambda i: (items[i].get("gnews", False), items[i]["ts"] or 9e18))
+
+
+def main_topic(items, members):
+    """同一事件各家分類可能不同,用多數決;平手時優先採用媒體自己分版(非「其他」)的分類。"""
+    votes = {}
+    for m in members:
+        t = items[m]["topic"]
+        votes[t] = votes.get(t, 0) + (0.5 if t == "其他" else 1)
+    return max(votes, key=votes.get)
+
+
+def dedupe(items, pool):
+    """pool 是 items 的 index 清單;同一事件只留一則代表(在 pool 範圍內挑)。
+
+    回傳 [(代表 index, 同事件在 pool 裡的所有 index)],順序依代表時間由新到舊。
+    """
+    groups = {}
+    for i in pool:
+        groups.setdefault(items[i]["cluster_id"], []).append(i)
+    out = [(pick_rep(items, ms), ms) for ms in groups.values()]
+    out.sort(key=lambda x: items[x[0]]["ts"] or 0, reverse=True)
+    return out
+
+
+def diversify(items, groups):
+    """綜合精選用:依主題輪流排(政治一則、社會一則、經濟一則…),
+
+    每個主題內先排多家報導的大事件、再排新的,避免單一主題(例如政治)洗版,
+    頁面越上面越能看到各種類型的新聞。
+    """
+    by_topic = {}
+    for rep, ms in groups:
+        topic = main_topic(items, items[rep]["cluster_members"])
+        score = (items[rep]["cluster_count"], items[rep]["ts"] or 0)
+        by_topic.setdefault(topic, []).append((score, rep, ms, topic))
+    for lst in by_topic.values():
+        lst.sort(key=lambda x: x[0], reverse=True)
+    order = [t for t in TOPICS if t in by_topic and t != "其他"] + (["其他"] if "其他" in by_topic else [])
+    out, k = [], 0
+    while True:
+        added = False
+        for t in order:
+            if k < len(by_topic[t]):
+                out.append(by_topic[t][k])
+                added = True
+        if not added:
+            break
+        k += 1
+    return out
 
 
 def hot_badge(e, i):
@@ -289,15 +376,46 @@ def translate_titles(titles):
     return [out.get(idx + 1) for idx in range(len(titles))]
 
 
-def li_html(e, i, extra_cls=""):
+def group_attrs(e, items, members):
+    """去重後一則代表多家報導:data-source 列出所有媒體(用 | 分隔),data-title 合併各家標題,
+
+    這樣用「單一媒體」篩選或搜尋關鍵字時,被合併掉的那幾家也找得到。
+    """
+    srcs = []
+    for m in members:
+        if items[m]["source"] not in srcs:
+            srcs.append(items[m]["source"])
+    titles = " ".join(items[m]["title"].lower() for m in members)
+    return e("|".join(srcs)), e(titles), srcs
+
+
+def also_html(e, rep_source, srcs):
+    others = [s for s in srcs if s != rep_source]
+    if not others:
+        return ""
+    if len(others) > 3:
+        text = "另有 %s 等 %d 家報導" % ("、".join(others[:3]), len(others))
+    else:
+        text = "另有 %s 報導" % "、".join(others)
+    return ' · <span class="also" title="%s">%s</span>' % (e("、".join(others)), e(text))
+
+
+def li_html(e, i, extra_cls="", items=None, members=None, topic=None, dot=False):
+    members = members or []
+    if items is not None and members:
+        src_attr, title_attr, srcs = group_attrs(e, items, members)
+    else:
+        src_attr, title_attr, srcs = e(i["source"]), e(i["title"].lower()), [i["source"]]
+    topic = topic or i["topic"]
     return (
         '<li data-topic="%s" data-source="%s" data-ts="%s" data-title="%s" class="%s">'
-        '<a href="%s" target="_blank" rel="noopener">%s</a>%s'
-        '<div class="meta"><b>%s</b> · %s · <time data-ts="%s">%s</time></div></li>'
+        '%s<a href="%s" target="_blank" rel="noopener">%s</a>%s'
+        '<div class="meta"><b>%s</b> · %s · <time data-ts="%s">%s</time>%s</div></li>'
         % (
-            e(i["topic"]), e(i["source"]), i["ts"] or "", e(i["title"].lower()), extra_cls,
+            e(topic), src_attr, i["ts"] or "", title_attr, extra_cls,
+            '<span class="dot %s"></span>' % i["stance"] if dot else "",
             e(i["link"]), e(i["title"]), hot_badge(e, i),
-            e(i["source"]), e(i["topic"]), i["ts"] or "", fmt_time(i["ts"]),
+            e(i["source"]), e(topic), i["ts"] or "", fmt_time(i["ts"]), also_html(e, i["source"], srcs),
         )
     )
 
@@ -321,8 +439,11 @@ def intl_li_html(e, i):
 
 def render(items, statuses, built_at, wx=None):
     e = html.escape
-    topic_counts = {t: sum(1 for i in items if i["topic"] == t) for t in TOPICS}
-    buttons = ['<button class="tab on" data-topic="all">全部 <span>%d</span></button>' % len(items)]
+    domestic = [idx for idx, i in enumerate(items) if i["stance"] != "intl"]
+    mix = diversify(items, dedupe(items, domestic))
+    # 主題分頁的數字:國內新聞去重後各主題有幾則事件
+    topic_counts = {t: sum(1 for x in mix if x[3] == t) for t in TOPICS}
+    buttons = ['<button class="tab on" data-topic="all">全部 <span>%d</span></button>' % len(mix)]
     for t in TOPICS:
         if topic_counts[t]:
             buttons.append('<button class="tab" data-topic="%s">%s <span>%d</span></button>' % (e(t), e(t), topic_counts[t]))
@@ -330,8 +451,9 @@ def render(items, statuses, built_at, wx=None):
     cols = []
     for key, label in STANCES:
         names = [s["name"] for s in SOURCES if s["stance"] == key]
-        col_items = sorted((i for i in items if i["stance"] == key), key=lambda x: x["ts"] or 0, reverse=True)
-        lis = [li_html(e, i) for i in col_items]
+        # 同一欄裡多家媒體報同一件事只留一則,其他家列在「另有…報導」
+        pool = [idx for idx, i in enumerate(items) if i["stance"] == key]
+        lis = [li_html(e, items[r], items=items, members=ms) for r, ms in dedupe(items, pool)]
         cols.append(
             '<section class="col %s"><h2>%s</h2><p class="srcs">%s</p><ul>%s</ul>'
             '<p class="empty" hidden>這個主題目前沒有新聞</p></section>'
@@ -339,23 +461,9 @@ def render(items, statuses, built_at, wx=None):
         )
 
     # 台灣媒體看世界:把台灣各家(不分立場)標成「兩岸國際」的新聞放在一起,用顏色點標出處的立場欄。
-    world_items = sorted(
-        (i for i in items if i["stance"] != "intl" and i["topic"] == "兩岸國際"),
-        key=lambda x: x["ts"] or 0, reverse=True,
-    )
-    world_lis = []
-    for i in world_items:
-        world_lis.append(
-            '<li data-topic="%s" data-source="%s" data-ts="%s" data-title="%s">'
-            '<span class="dot %s"></span>'
-            '<a href="%s" target="_blank" rel="noopener">%s</a>%s'
-            '<div class="meta"><b>%s</b> · <time data-ts="%s">%s</time></div></li>'
-            % (
-                e(i["topic"]), e(i["source"]), i["ts"] or "", e(i["title"].lower()),
-                i["stance"], e(i["link"]), e(i["title"]), hot_badge(e, i),
-                e(i["source"]), i["ts"] or "", fmt_time(i["ts"]),
-            )
-        )
+    # 同一事件多家報導只留一則。
+    world_pool = [idx for idx, i in enumerate(items) if i["stance"] != "intl" and i["topic"] == "兩岸國際"]
+    world_lis = [li_html(e, items[r], items=items, members=ms, dot=True) for r, ms in dedupe(items, world_pool)]
     world_html = (
         '<section class="col intl-wide"><h2>台灣媒體看世界</h2><ul>%s</ul>'
         '<p class="empty" hidden>目前沒有國際新聞</p></section>'
@@ -447,7 +555,7 @@ def render(items, statuses, built_at, wx=None):
         topic_votes = {}
         for m in members:
             topic_votes[m["topic"]] = topic_votes.get(m["topic"], 0) + 1
-        main_topic = max(topic_votes, key=topic_votes.get)
+        ev_topic = max(topic_votes, key=topic_votes.get)
         rows_html = []
         for m in members:
             rows_html.append(
@@ -463,9 +571,17 @@ def render(items, statuses, built_at, wx=None):
         event_cards.append(
             '<section class="event" data-topic="%s">'
             '<h3>🔥 %d 家媒體報導 <span class="et">%s</span></h3><ul>%s</ul></section>'
-            % (e(main_topic), len(members), e(main_topic), "".join(rows_html))
+            % (e(ev_topic), len(members), e(ev_topic), "".join(rows_html))
         )
     events_html = "".join(event_cards) or '<p class="empty-events">目前沒有被多家媒體同時報導的事件。</p>'
+
+    # 綜合精選:國內各家去重後,依主題輪流排列
+    mix_lis = [li_html(e, items[r], items=items, members=ms, topic=t, dot=True) for _, r, ms, t in mix]
+    mix_html = (
+        '<section class="col intl-wide"><h2>綜合精選</h2><ul>%s</ul>'
+        '<p class="empty" hidden>這個主題目前沒有新聞</p></section>'
+        % ("".join(mix_lis) or "<li>目前沒有抓到新聞</li>")
+    )
 
     sources_opts = ['<option value="all">全部媒體</option>']
     for s in SOURCES:
@@ -488,6 +604,8 @@ def render(items, statuses, built_at, wx=None):
         .replace("{{TABS}}", "".join(buttons))
         .replace("{{COLUMNS}}", "".join(cols))
         .replace("{{WORLD}}", world_html)
+        .replace("{{MIX}}", mix_html)
+        .replace("{{N_SOURCES}}", str(len(SOURCES)))
         .replace("{{INTL}}", intl_html)
         .replace("{{EVENTS}}", events_html)
         .replace("{{SOURCE_OPTS}}", "".join(sources_opts))
@@ -500,7 +618,7 @@ def render(items, statuses, built_at, wx=None):
 
 def main():
     all_sources = SOURCES + INTL_SOURCES
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=12) as ex:
         wx_future = ex.submit(weather.collect)
         results = list(ex.map(collect, all_sources))
         wx = wx_future.result()

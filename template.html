@@ -62,6 +62,10 @@ li a:visited { color: var(--muted); }
 li a:hover { text-decoration: underline; }
 .meta { color: var(--muted); font-size: 20px; margin-top: 2px; }
 .col.green .meta b { color: var(--green); } .col.blue .meta b { color: var(--blue); } .col.center .meta b { color: var(--center); }
+.also { color: var(--muted); }
+#view-mix[hidden] { display: none; }
+.col.intl-wide li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.col.intl-wide li .meta { flex-basis: 100%; padding-left: 17px; }
 .hot { color: var(--hot); font-size: 19px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
 .empty, .empty-events { color: var(--muted); font-size: 21px; }
 #view-events[hidden] { display: none; }
@@ -82,7 +86,6 @@ li a:hover { text-decoration: underline; }
 .intl-events h2 { font-size: 23px; margin: 0; }
 .intl-events .event li { display: flex; align-items: baseline; gap: 8px; }
 #view-world[hidden] { display: none; }
-.col.intl-wide li { display: flex; align-items: baseline; gap: 8px; }
 /* 天氣與空氣品質 */
 .wx { max-width: 1400px; margin: 0 auto; padding: 4px 16px 10px; }
 .wx[hidden] { display: none; }
@@ -144,14 +147,19 @@ td { padding: 3px 12px 3px 0; }
 <div class="toolbar">
   <input type="search" id="search" placeholder="搜尋關鍵字(例如:台積電)…">
   <select id="sourceSel">{{SOURCE_OPTS}}</select>
-  <button class="viewbtn on" id="viewStanceBtn" type="button">依立場</button>
+  <button class="viewbtn on" id="viewMixBtn" type="button">📰 綜合精選</button>
+  <button class="viewbtn" id="viewStanceBtn" type="button">依立場</button>
   <button class="viewbtn" id="viewEventsBtn" type="button">🔥 熱門議題</button>
   <button class="viewbtn" id="viewWorldBtn" type="button">🌏 台灣看世界</button>
   <button class="viewbtn" id="viewIntlBtn" type="button">🌍 國際視角</button>
 </div>
 <nav class="tabs">{{TABS}}</nav>
 <main>
-  <div id="view-stance" class="stance-grid">{{COLUMNS}}</div>
+  <div id="view-mix">
+    <p class="intl-note">{{N_SOURCES}} 家國內媒體的新聞合在一起:標題相近的同一事件只留一則(其他家列在「另有…報導」),並依主題輪流排列(政治、國際、社會、地方、財經、科技、生活、娛樂、運動…),避免單一類型洗版。圓點顏色是媒體在三欄對照裡的立場。</p>
+    {{MIX}}
+  </div>
+  <div id="view-stance" class="stance-grid" hidden>{{COLUMNS}}</div>
   <div id="view-events" hidden>{{EVENTS}}</div>
   <div id="view-world" hidden>
     <p class="intl-note">台灣各家媒體(不分立場)標成「兩岸國際」的新聞放在一起,圓點顏色是該媒體在三欄對照裡的立場(綠/藍/中間)。</p>
@@ -165,7 +173,8 @@ td { padding: 3px 12px 3px 0; }
 <footer>
   <p>🌤️ 天氣與空氣:一週天氣來自 Open-Meteo 預報;空氣品質預設是 Open-Meteo 的模式推估值(AQI 分級與環境部相同),若有設定環境部金鑰則改用環境部測站實測值。資料在每次更新新聞時一起抓,不是即時。城市選擇會記在這台裝置上。</p>
   <p>立場分欄是常見的媒體傾向粗略歸類,只是方便對照不同角度的報導,不是對任何媒體的評價。</p>
-  <p>主題分類:有分版 RSS 的來源(自由時報、中央社)直接用媒體自己的版別;其他來源用標題關鍵字自動判斷,難免有歸錯,判斷不出來的放「其他」。「國際視角」的英文標題改用英文關鍵字判斷,一樣難免有歸錯。</p>
+  <p>去重:同一家媒體標題幾乎一樣的只留一則;不同媒體標題相近的同一事件,在「綜合精選」、三欄對照的每一欄、「台灣看世界」裡都只列一則代表(優先挑原始 RSS 連結、最早發的),其他報導的媒體列在「另有…報導」,想看各家寫法可以到「熱門議題」對照。</p>
+  <p>主題分類:有分版 RSS 的來源(自由時報、中央社、經濟日報、鉅亨網、科技新報)直接用媒體自己的版別;其他來源用標題關鍵字自動判斷,難免有歸錯,判斷不出來的放「其他」。「國際視角」的英文標題改用英文關鍵字判斷,一樣難免有歸錯。</p>
   <p>🔥 熱門標記與「熱門議題」分組,是用標題文字相似度粗略判斷不同媒體是不是在報同一件事,不是真的語意理解,抓得到用詞接近的同一事件,抓不到用詞差很多的同一則新聞,僅供參考。</p>
   <details>
     <summary>各來源抓取狀況</summary>
@@ -196,7 +205,7 @@ td { padding: 3px 12px 3px 0; }
 
   function matches(li) {
     if (state.topic !== 'all' && li.dataset.topic !== state.topic) return false;
-    if (state.source !== 'all' && li.dataset.source !== state.source) return false;
+    if (state.source !== 'all' && li.dataset.source.split('|').indexOf(state.source) === -1) return false;
     if (state.query && li.dataset.title.indexOf(state.query) === -1) return false;
     return true;
   }
@@ -219,7 +228,7 @@ td { padding: 3px 12px 3px 0; }
       });
       card.hidden = shown === 0;
     });
-    document.querySelectorAll('#view-world .col, #view-intl .col').forEach(function (col) {
+    document.querySelectorAll('#view-mix .col, #view-world .col, #view-intl .col').forEach(function (col) {
       var shown = 0;
       col.querySelectorAll('li[data-topic]').forEach(function (li) {
         var on = matches(li);
@@ -231,6 +240,7 @@ td { padding: 3px 12px 3px 0; }
   }
 
   var views = [
+    { btn: document.getElementById('viewMixBtn'), view: document.getElementById('view-mix') },
     { btn: document.getElementById('viewStanceBtn'), view: document.getElementById('view-stance') },
     { btn: document.getElementById('viewEventsBtn'), view: document.getElementById('view-events') },
     { btn: document.getElementById('viewWorldBtn'), view: document.getElementById('view-world') },
