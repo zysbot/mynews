@@ -11,7 +11,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python weather.py
-      - run: curl -s -m 30 'https://data.moenv.gov.tw/api/v2/aqx_p_432?format=json&limit=3' | head -c 1500 || true
-      - run: python build.py | tail -5
-      - run: grep -o 'id="wx-data">.\{0,400\}' site/index.html
+      - run: python -c "import weather, json; print(json.dumps(weather.collect()['air'], ensure_ascii=False))"
+      - run: curl -s -m 30 -w '\nHTTP %{http_code}\n' 'https://data.moenv.gov.tw/api/v2/aqx_p_432?format=json&limit=3' | tail -c 800 || true
+      - run: python build.py | tail -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site/index.html
