@@ -13,6 +13,7 @@
 
 import json
 import os
+import time
 import urllib.parse
 import urllib.request
 
@@ -44,10 +45,17 @@ CITIES = [
 DEFAULT_CITY = "台北"
 
 
-def _get_json(url, timeout=30):
+def _get_json(url, timeout=30, tries=3):
+    """連線偶爾會逾時(實測 GitHub Actions 上遇過 TLS 握手逾時),失敗就稍等重試。"""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
+        except Exception:  # noqa: BLE001
+            if attempt == tries - 1:
+                raise
+            time.sleep(3 * (attempt + 1))
 
 
 def _as_list(data):
