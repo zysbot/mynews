@@ -86,6 +86,31 @@ li a:hover { text-decoration: underline; }
 .intl-events h2 { font-size: 23px; margin: 0; }
 .intl-events .event li { display: flex; align-items: baseline; gap: 8px; }
 #view-world[hidden] { display: none; }
+/* 天氣與空氣品質 */
+.wx { max-width: 1400px; margin: 0 auto; padding: 4px 16px 10px; }
+.wx[hidden] { display: none; }
+.wx-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.wx-head h2 { margin: 0; font-size: 25px; }
+.wx-head select { border: 1px solid var(--line); background: var(--card); color: var(--text);
+  border-radius: 8px; padding: 5px 10px; font-size: 21px; }
+.wx-grid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr); gap: 14px; }
+@media (max-width: 900px) { .wx-grid { grid-template-columns: 1fr; } }
+.wx-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.wx-card h3 { margin: 0 0 6px; font-size: 22px; }
+.aqi-main { display: flex; align-items: center; gap: 12px; }
+.aqi-num { font-size: 46px; font-weight: 700; line-height: 1; min-width: 2.2em; text-align: center;
+  padding: 8px 10px; border-radius: 10px; color: #1d1d1f; }
+.aqi-status { font-size: 23px; font-weight: 600; }
+.aqi-detail, .wx-small { color: var(--muted); font-size: 19px; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 700px) { .days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.day { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 10px;
+  padding: 6px 4px; text-align: center; cursor: pointer; font: inherit; font-size: 19px; min-width: 0; }
+.day.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: var(--card); }
+.day .ico { font-size: 28px; line-height: 1.3; }
+.day .hi { color: var(--hot); font-weight: 600; } .day .lo { color: var(--blue); }
+.day-detail { margin-top: 10px; font-size: 22px; }
+.day-detail .big { font-size: 26px; font-weight: 600; }
 footer { max-width: 1400px; margin: 0 auto; padding: 8px 16px 40px; color: var(--muted); font-size: 21px; }
 details { margin-top: 10px; }
 table { border-collapse: collapse; margin-top: 8px; }
@@ -101,6 +126,24 @@ td { padding: 3px 12px 3px 0; }
   </div>
   <button class="theme-btn" id="themeBtn" type="button">🌙 深色模式</button>
 </header>
+<section class="wx" id="wx" hidden>
+  <div class="wx-head">
+    <h2>🌤️ 天氣與空氣</h2>
+    <select id="wxCity" aria-label="選擇城市"></select>
+  </div>
+  <div class="wx-grid">
+    <div class="wx-card" id="aqiCard">
+      <h3>今日空氣品質</h3>
+      <div id="aqiBody"></div>
+    </div>
+    <div class="wx-card">
+      <h3>一週天氣 <span class="wx-small" id="wxRange"></span></h3>
+      <div class="days" id="wxDays"></div>
+      <div class="day-detail" id="wxDetail"></div>
+    </div>
+  </div>
+</section>
+<script type="application/json" id="wx-data">{{WX_JSON}}</script>
 <div class="toolbar">
   <input type="search" id="search" placeholder="搜尋關鍵字(例如:台積電)…">
   <select id="sourceSel">{{SOURCE_OPTS}}</select>
@@ -128,6 +171,7 @@ td { padding: 3px 12px 3px 0; }
   </div>
 </main>
 <footer>
+  <p>🌤️ 天氣與空氣:一週天氣來自 Open-Meteo 預報;空氣品質預設是 Open-Meteo 的模式推估值(AQI 分級與環境部相同),若有設定環境部金鑰則改用環境部測站實測值。資料在每次更新新聞時一起抓,不是即時。城市選擇會記在這台裝置上。</p>
   <p>立場分欄是常見的媒體傾向粗略歸類,只是方便對照不同角度的報導,不是對任何媒體的評價。</p>
   <p>去重:同一家媒體標題幾乎一樣的只留一則;不同媒體標題相近的同一事件,在「綜合精選」、三欄對照的每一欄、「台灣看世界」裡都只列一則代表(優先挑原始 RSS 連結、最早發的),其他報導的媒體列在「另有…報導」,想看各家寫法可以到「熱門議題」對照。</p>
   <p>主題分類:有分版 RSS 的來源(自由時報、中央社、經濟日報、鉅亨網、科技新報)直接用媒體自己的版別;其他來源用標題關鍵字自動判斷,難免有歸錯,判斷不出來的放「其他」。「國際視角」的英文標題改用英文關鍵字判斷,一樣難免有歸錯。</p>
@@ -249,6 +293,122 @@ td { padding: 3px 12px 3px 0; }
   }
   updateTimes();
   setInterval(updateTimes, 60000);
+
+  // 天氣與空氣品質:資料在建置時抓好嵌在頁面裡,這裡只負責顯示與切換城市/日期。
+  (function () {
+    var data;
+    try { data = JSON.parse(document.getElementById('wx-data').textContent || '{}'); } catch (e) { return; }
+    if (!data || !data.cities || (!Object.keys(data.forecast || {}).length && !Object.keys(data.air || {}).length)) return;
+    var wx = document.getElementById('wx');
+    var sel = document.getElementById('wxCity');
+    var daysEl = document.getElementById('wxDays');
+    var detailEl = document.getElementById('wxDetail');
+    var aqiBody = document.getElementById('aqiBody');
+    wx.hidden = false;
+
+    var WMO = {
+      0: ['☀️', '晴'], 1: ['🌤️', '晴時多雲'], 2: ['⛅', '多雲'], 3: ['☁️', '陰'],
+      45: ['🌫️', '有霧'], 48: ['🌫️', '有霧'],
+      51: ['🌦️', '毛毛雨'], 53: ['🌦️', '毛毛雨'], 55: ['🌦️', '毛毛雨'], 56: ['🌧️', '凍毛毛雨'], 57: ['🌧️', '凍毛毛雨'],
+      61: ['🌧️', '小雨'], 63: ['🌧️', '中雨'], 65: ['🌧️', '大雨'], 66: ['🌧️', '凍雨'], 67: ['🌧️', '凍雨'],
+      71: ['🌨️', '小雪'], 73: ['🌨️', '中雪'], 75: ['❄️', '大雪'], 77: ['🌨️', '霰'],
+      80: ['🌦️', '短暫陣雨'], 81: ['🌧️', '陣雨'], 82: ['⛈️', '強陣雨'], 85: ['🌨️', '陣雪'], 86: ['🌨️', '陣雪'],
+      95: ['⛈️', '雷雨'], 96: ['⛈️', '雷雨伴隨冰雹'], 99: ['⛈️', '雷雨伴隨冰雹']
+    };
+    function wmo(code) { return WMO[code] || ['🌡️', '—']; }
+    function aqiLevel(v) {
+      if (v <= 50) return ['良好', '#3fbf5f'];
+      if (v <= 100) return ['普通', '#f3d33c'];
+      if (v <= 150) return ['對敏感族群不健康', '#ff9933'];
+      if (v <= 200) return ['對所有族群不健康', '#f0503c'];
+      if (v <= 300) return ['非常不健康', '#a873c9', '#fff'];
+      return ['危害', '#a0463c', '#fff'];
+    }
+    function n(v, unit) { return (v === null || v === undefined) ? '—' : Math.round(v) + (unit || ''); }
+    var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+    function todayTPE() {
+      var d = new Date(Date.now() + 8 * 3600 * 1000);
+      return d.toISOString().slice(0, 10);
+    }
+    function dayLabel(date) {
+      var p = date.split('-');
+      var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+      var label = date === todayTPE() ? '今天' : '週' + WEEK[d.getUTCDay()];
+      return { label: label, md: (+p[1]) + '/' + (+p[2]) };
+    }
+
+    var city, dayIdx = -1;
+
+    function renderAir() {
+      var a = (data.air || {})[city];
+      if (!a) { aqiBody.innerHTML = '<p class="wx-small">目前抓不到這個城市的空氣品質資料。</p>'; return; }
+      var lv = aqiLevel(a.aqi);
+      var src = a.src === 'moenv' ? '環境部 ' + (a.site || '') + ' 測站' : 'Open-Meteo 模式推估(非測站實測)';
+      aqiBody.innerHTML =
+        '<div class="aqi-main"><div class="aqi-num" style="background:' + lv[1] + ';color:' + (lv[2] || '#1d1d1f') + '">' + a.aqi + '</div>' +
+        '<div><div class="aqi-status">AQI ' + lv[0] + '</div>' +
+        '<div class="aqi-detail">PM2.5 ' + n(a.pm25) + ' μg/m³ · PM10 ' + n(a.pm10) + ' μg/m³ · 臭氧 ' + n(a.o3) + ' ppb</div></div></div>' +
+        '<p class="wx-small">資料時間 ' + (a.time || '—') + ' · ' + src + '</p>';
+    }
+
+    function renderDetail() {
+      var days = (data.forecast || {})[city] || [];
+      var d = days[dayIdx];
+      if (!d) { detailEl.textContent = ''; return; }
+      var w = wmo(d.code), dl = dayLabel(d.date);
+      detailEl.innerHTML = '<span class="big">' + w[0] + ' ' + dl.label + '(' + dl.md + ')' + city + ':' + w[1] + '</span><br>' +
+        '最高 <b class="hi" style="color:var(--hot)">' + n(d.tmax, '°C') + '</b> · 最低 <b style="color:var(--blue)">' + n(d.tmin, '°C') +
+        '</b> · 降雨機率 ' + n(d.rain, '%');
+    }
+
+    function renderDays() {
+      var days = (data.forecast || {})[city] || [];
+      daysEl.innerHTML = '';
+      if (!days.length) { document.getElementById('wxRange').textContent = ''; daysEl.innerHTML = '<p class="wx-small">目前抓不到這個城市的天氣預報。</p>'; detailEl.textContent = ''; return; }
+      var his = days.map(function (d) { return d.tmax; }).filter(function (v) { return v !== null && v !== undefined; });
+      var los = days.map(function (d) { return d.tmin; }).filter(function (v) { return v !== null && v !== undefined; });
+      document.getElementById('wxRange').textContent = his.length && los.length
+        ? '· 本週最高 ' + n(Math.max.apply(null, his), '°C') + ' / 最低 ' + n(Math.min.apply(null, los), '°C') : '';
+      var today = todayTPE();
+      dayIdx = 0;
+      days.forEach(function (d, i) { if (d.date === today) dayIdx = i; });
+      days.forEach(function (d, i) {
+        var w = wmo(d.code), dl = dayLabel(d.date);
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'day' + (i === dayIdx ? ' on' : '');
+        b.title = w[1];
+        b.innerHTML = '<div>' + dl.label + '</div><div class="wx-small">' + dl.md + '</div><div class="ico">' + w[0] + '</div>' +
+          '<div><span class="hi">' + n(d.tmax, '°') + '</span> / <span class="lo">' + n(d.tmin, '°') + '</span></div>' +
+          '<div class="wx-small">☔ ' + n(d.rain, '%') + '</div>';
+        b.addEventListener('click', function () {
+          dayIdx = i;
+          daysEl.querySelectorAll('.day').forEach(function (x, j) { x.classList.toggle('on', j === i); });
+          renderDetail();
+        });
+        daysEl.appendChild(b);
+      });
+      renderDetail();
+    }
+
+    data.cities.forEach(function (c) {
+      var o = document.createElement('option');
+      o.value = c; o.textContent = c;
+      sel.appendChild(o);
+    });
+    city = data.default || data.cities[0];
+    try {
+      var saved = localStorage.getItem('mynews-wx-city');
+      if (saved && data.cities.indexOf(saved) !== -1) city = saved;
+    } catch (e) {}
+    sel.value = city;
+    sel.addEventListener('change', function () {
+      city = sel.value;
+      try { localStorage.setItem('mynews-wx-city', city); } catch (e) {}
+      renderAir(); renderDays();
+    });
+    renderAir(); renderDays();
+  })();
 })();
 </script>
 </body>
