@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import feedparser
 
+import weather
 from sources import EN_KEYWORDS, INTL_SOURCES, KEYWORDS, SOURCES, STANCES, TOPICS
 
 TPE = timezone(timedelta(hours=8))
@@ -318,7 +319,7 @@ def intl_li_html(e, i):
     )
 
 
-def render(items, statuses, built_at):
+def render(items, statuses, built_at, wx=None):
     e = html.escape
     topic_counts = {t: sum(1 for i in items if i["topic"] == t) for t in TOPICS}
     buttons = ['<button class="tab on" data-topic="all">全部 <span>%d</span></button>' % len(items)]
@@ -492,13 +493,17 @@ def render(items, statuses, built_at):
         .replace("{{SOURCE_OPTS}}", "".join(sources_opts))
         .replace("{{STATUS_ROWS}}", "".join(rows))
         .replace("{{MAX_AGE}}", str(MAX_AGE_HOURS))
+        # 嵌在 <script type="application/json"> 裡,"</" 要跳脫才不會提早結束 script 標籤。
+        .replace("{{WX_JSON}}", json.dumps(wx or {}, ensure_ascii=False).replace("</", "<\\/"))
     )
 
 
 def main():
     all_sources = SOURCES + INTL_SOURCES
     with ThreadPoolExecutor(max_workers=8) as ex:
+        wx_future = ex.submit(weather.collect)
         results = list(ex.map(collect, all_sources))
+        wx = wx_future.result()
     items = [i for r in results for i in r[0]]
     statuses = [r[1] for r in results]
     items = cluster_events(items)
@@ -528,7 +533,7 @@ def main():
 
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
-        f.write(render(items, statuses, built_at))
+        f.write(render(items, statuses, built_at, wx))
     with open(os.path.join(OUT_DIR, "status.json"), "w", encoding="utf-8") as f:
         json.dump({"built_at": built_at, "sources": statuses}, f, ensure_ascii=False, indent=2)
 
