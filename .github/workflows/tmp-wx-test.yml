@@ -1,0 +1,17 @@
+name: 暫時測試天氣資料(開 PR 前移除)
+on:
+  push:
+    branches: ["claude/**"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python weather.py
+      - run: curl -s -m 30 'https://data.moenv.gov.tw/api/v2/aqx_p_432?format=json&limit=3' | head -c 1500 || true
+      - run: python build.py | tail -5
+      - run: grep -o 'id="wx-data">.\{0,400\}' site/index.html
