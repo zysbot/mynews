@@ -13,6 +13,7 @@
 
 import json
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -44,9 +45,13 @@ CITIES = [
 ]
 DEFAULT_CITY = "台北"
 
+# 上一版已部署的網站。這次抓不到時,沿用上一版頁面裡還沒過期的資料。
+SITE_URL = os.environ.get("MYNEWS_SITE_URL", "https://zysbot.github.io/mynews/")
 
-def _get_json(url, timeout=30, tries=3):
-    """連線偶爾會逾時(實測 GitHub Actions 上遇過 TLS 握手逾時),失敗就稍等重試。"""
+
+def _get_json(url, timeout=20, tries=5):
+    """api.open-meteo.com 從 GitHub Actions 連線時常 TLS 握手逾時(2026-12-01 實測
+    連續三次失敗),所以多試幾次、間隔拉長;還是失敗就由 collect() 沿用上一版資料。"""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
     for attempt in range(tries):
         try:
@@ -55,7 +60,7 @@ def _get_json(url, timeout=30, tries=3):
         except Exception:  # noqa: BLE001
             if attempt == tries - 1:
                 raise
-            time.sleep(3 * (attempt + 1))
+            time.sleep(5 * (attempt + 1))
 
 
 def _as_list(data):
@@ -157,14 +162,51 @@ def fetch_air_moenv(api_key):
     return out
 
 
+def _today_tpe():
+    return time.strftime("%Y-%m-%d", time.gmtime(time.time() + 8 * 3600))
+
+
+def fetch_previous():
+    """讀上一版已部署頁面裡嵌的天氣資料(<script id="wx-data">)。"""
+    req = urllib.request.Request(SITE_URL, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        page = r.read().decode("utf-8", "replace")
+    m = re.search(r'<script type="application/json" id="wx-data">(.*?)</script>', page, re.S)
+    if not m:
+        return {}
+    return json.loads(m.group(1))  # JSON 本身就接受 "<\/" 這種跳脫
+
+
+def _reuse_forecast(prev):
+    """只留下今天(含)以後的天數;一天都不剩就當作沒有。"""
+    today = _today_tpe()
+    out = {}
+    for city, days in (prev.get("forecast") or {}).items():
+        days = [d for d in days or [] if (d.get("date") or "") >= today]
+        if days:
+            out[city] = days
+    return out
+
+
 def collect():
-    """回傳要嵌進頁面的資料;抓不到的部分就是空的。"""
-    result = {"default": DEFAULT_CITY, "cities": [c[0] for c in CITIES], "forecast": {}, "air": {}}
+    """回傳要嵌進頁面的資料。
+
+    抓取順序:這次即時抓 → 抓不到的城市沿用上一版網站裡的資料(預報只留今天以後)
+    → 頁面上仍缺的城市,由瀏覽器自己向 Open-Meteo 補抓,再不行用瀏覽器記住的上次資料。
+    """
+    result = {
+        "default": DEFAULT_CITY,
+        "cities": [c[0] for c in CITIES],
+        # 給頁面用:建置時沒抓到的城市,瀏覽器會直接向 Open-Meteo 補抓。
+        "coords": {c[0]: [c[1], c[2]] for c in CITIES},
+        "forecast": {},
+        "air": {},
+    }
     try:
         result["forecast"] = fetch_forecast()
         print("天氣預報:%d 個城市" % len(result["forecast"]))
     except Exception as e:  # noqa: BLE001
-        print("天氣預報抓取失敗,略過:%s: %s" % (type(e).__name__, e))
+        print("天氣預報抓取失敗:%s: %s" % (type(e).__name__, e))
 
     air = {}
     key = os.environ.get("MOENV_API_KEY")
@@ -181,8 +223,26 @@ def collect():
                 air.setdefault(city, v)
             print("空氣品質(Open-Meteo 補齊後):%d 個城市" % len(air))
         except Exception as e:  # noqa: BLE001
-            print("Open-Meteo 空氣品質抓取失敗,略過:%s: %s" % (type(e).__name__, e))
+            print("Open-Meteo 空氣品質抓取失敗:%s: %s" % (type(e).__name__, e))
     result["air"] = air
+
+    # 有任何城市缺資料,就用上一版網站的資料補(空氣品質會照樣標出它的資料時間)。
+    forecast = result["forecast"]
+    if len(forecast) < len(CITIES) or len(air) < len(CITIES):
+        try:
+            prev = fetch_previous()
+            n_f = n_a = 0
+            for city, days in _reuse_forecast(prev).items():
+                if not forecast.get(city):
+                    forecast[city] = days
+                    n_f += 1
+            for city, v in (prev.get("air") or {}).items():
+                if city not in air and v:
+                    air[city] = v
+                    n_a += 1
+            print("沿用上一版網站的資料:預報 %d 個城市、空氣品質 %d 個城市" % (n_f, n_a))
+        except Exception as e:  # noqa: BLE001
+            print("上一版網站的資料也讀不到,略過(頁面會在瀏覽器端補抓):%s: %s" % (type(e).__name__, e))
     return result
 
 

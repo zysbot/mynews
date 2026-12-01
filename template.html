@@ -284,11 +284,14 @@ td { padding: 3px 12px 3px 0; }
   updateTimes();
   setInterval(updateTimes, 60000);
 
-  // 天氣與空氣品質:資料在建置時抓好嵌在頁面裡,這裡只負責顯示與切換城市/日期。
+  // 天氣與空氣品質:資料在建置時抓好嵌在頁面裡。建置時沒抓到(或預報已過期)的城市,
+  // 瀏覽器會直接向 Open-Meteo 補抓(它允許跨網域呼叫、免金鑰)。
   (function () {
     var data;
     try { data = JSON.parse(document.getElementById('wx-data').textContent || '{}'); } catch (e) { return; }
-    if (!data || !data.cities || (!Object.keys(data.forecast || {}).length && !Object.keys(data.air || {}).length)) return;
+    if (!data || !data.cities || !data.cities.length) return;
+    data.forecast = data.forecast || {};
+    data.air = data.air || {};
     var wx = document.getElementById('wx');
     var sel = document.getElementById('wxCity');
     var daysEl = document.getElementById('wxDays');
@@ -329,9 +332,62 @@ td { padding: 3px 12px 3px 0; }
 
     var city, dayIdx = -1;
 
+    function hasCurrentForecast(c) {
+      var today = todayTPE();
+      return (data.forecast[c] || []).some(function (d) { return d.date >= today; });
+    }
+    // 瀏覽器端抓取:逾時 12 秒,失敗再試兩次。
+    function getJSON(url, tries) {
+      tries = tries || 3;
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+      return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (j) { clearTimeout(timer); return j; },
+          function (e) {
+            clearTimeout(timer);
+            if (tries <= 1) throw e;
+            return new Promise(function (ok) { setTimeout(ok, 2000); }).then(function () { return getJSON(url, tries - 1); });
+          });
+    }
+    var liveTried = {};
+    function fetchLive(c) {
+      var ll = (data.coords || {})[c];
+      if (!ll || liveTried[c]) return;
+      liveTried[c] = 'loading';
+      var q = 'latitude=' + ll[0] + '&longitude=' + ll[1] + '&timezone=Asia%2FTaipei';
+      var jobs = [];
+      if (!hasCurrentForecast(c) || fromCache.forecast[c]) {
+        jobs.push(getJSON('https://api.open-meteo.com/v1/forecast?' + q +
+          '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7')
+          .then(function (j) {
+            var d = j.daily || {};
+            data.forecast[c] = (d.time || []).map(function (t, i) {
+              function v(k) { return (d[k] || [])[i]; }
+              return { date: t, code: v('weather_code'), tmax: v('temperature_2m_max'), tmin: v('temperature_2m_min'), rain: v('precipitation_probability_max') };
+            });
+            delete fromCache.forecast[c];
+          }).catch(function () {}));
+      }
+      if (!data.air[c] || fromCache.air[c]) {
+        jobs.push(getJSON('https://air-quality-api.open-meteo.com/v1/air-quality?' + q + '&current=us_aqi,pm2_5,pm10,ozone')
+          .then(function (j) {
+            var cur = j.current || {};
+            if (cur.us_aqi === null || cur.us_aqi === undefined) return;
+            function rd(x) { return (x === null || x === undefined) ? null : Math.round(x); }
+            data.air[c] = { aqi: Math.round(cur.us_aqi), pm25: rd(cur.pm2_5), pm10: rd(cur.pm10),
+              o3: cur.ozone == null ? null : Math.round(cur.ozone / 1.96),
+              time: (cur.time || '').replace('T', ' '), site: null, src: 'openmeteo' };
+            delete fromCache.air[c];
+          }).catch(function () {}));
+      }
+      if (!jobs.length) { liveTried[c] = 'done'; return; }
+      Promise.all(jobs).then(function () { liveTried[c] = 'done'; saveCache(); if (c === city) { renderAir(); renderDays(); } });
+    }
+
     function renderAir() {
       var a = (data.air || {})[city];
-      if (!a) { aqiBody.innerHTML = '<p class="wx-small">目前抓不到這個城市的空氣品質資料。</p>'; return; }
+      if (!a) { aqiBody.innerHTML = '<p class="wx-small">' + (liveTried[city] === 'loading' ? '空氣品質載入中…' : '目前抓不到這個城市的空氣品質資料。') + '</p>'; return; }
       var lv = aqiLevel(a.aqi);
       var src = a.src === 'moenv' ? '環境部 ' + (a.site || '') + ' 測站' : 'Open-Meteo 模式推估(非測站實測)';
       aqiBody.innerHTML =
@@ -354,7 +410,7 @@ td { padding: 3px 12px 3px 0; }
     function renderDays() {
       var days = (data.forecast || {})[city] || [];
       daysEl.innerHTML = '';
-      if (!days.length) { document.getElementById('wxRange').textContent = ''; daysEl.innerHTML = '<p class="wx-small">目前抓不到這個城市的天氣預報。</p>'; detailEl.textContent = ''; return; }
+      if (!days.length) { document.getElementById('wxRange').textContent = ''; daysEl.innerHTML = '<p class="wx-small">' + (liveTried[city] === 'loading' ? '天氣預報載入中…' : '目前抓不到這個城市的天氣預報。') + '</p>'; detailEl.textContent = ''; return; }
       var his = days.map(function (d) { return d.tmax; }).filter(function (v) { return v !== null && v !== undefined; });
       var los = days.map(function (d) { return d.tmin; }).filter(function (v) { return v !== null && v !== undefined; });
       document.getElementById('wxRange').textContent = his.length && los.length
@@ -381,6 +437,31 @@ td { padding: 3px 12px 3px 0; }
       renderDetail();
     }
 
+    // 最後一道保險:瀏覽器記住上次成功顯示的資料。頁面缺哪個城市就先拿來用,
+    // 同時照樣向 Open-Meteo 抓最新的,抓到就換掉。
+    var CACHE_KEY = 'mynews-wx-cache';
+    var fromCache = { forecast: {}, air: {} };
+    try {
+      var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+      Object.keys(cached.forecast || {}).forEach(function (c) {
+        if (!hasCurrentForecast(c)) { data.forecast[c] = cached.forecast[c]; fromCache.forecast[c] = true; }
+      });
+      Object.keys(cached.air || {}).forEach(function (c) {
+        if (!data.air[c]) { data.air[c] = cached.air[c]; fromCache.air[c] = true; }
+      });
+    } catch (e) {}
+    function saveCache() {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ forecast: data.forecast, air: data.air })); } catch (e) {}
+    }
+
+    // 頁面若很久沒更新,把已經過去的日子拿掉。
+    (function () {
+      var today = todayTPE();
+      Object.keys(data.forecast).forEach(function (c) {
+        data.forecast[c] = (data.forecast[c] || []).filter(function (d) { return d.date >= today; });
+      });
+    })();
+
     data.cities.forEach(function (c) {
       var o = document.createElement('option');
       o.value = c; o.textContent = c;
@@ -395,9 +476,10 @@ td { padding: 3px 12px 3px 0; }
     sel.addEventListener('change', function () {
       city = sel.value;
       try { localStorage.setItem('mynews-wx-city', city); } catch (e) {}
-      renderAir(); renderDays();
+      fetchLive(city); renderAir(); renderDays();
     });
-    renderAir(); renderDays();
+    fetchLive(city); renderAir(); renderDays();
+    saveCache();
   })();
 })();
 </script>
