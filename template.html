@@ -336,6 +336,20 @@ td { padding: 3px 12px 3px 0; }
       var today = todayTPE();
       return (data.forecast[c] || []).some(function (d) { return d.date >= today; });
     }
+    // 瀏覽器端抓取:逾時 12 秒,失敗再試兩次。
+    function getJSON(url, tries) {
+      tries = tries || 3;
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+      return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (j) { clearTimeout(timer); return j; },
+          function (e) {
+            clearTimeout(timer);
+            if (tries <= 1) throw e;
+            return new Promise(function (ok) { setTimeout(ok, 2000); }).then(function () { return getJSON(url, tries - 1); });
+          });
+    }
     var liveTried = {};
     function fetchLive(c) {
       var ll = (data.coords || {})[c];
@@ -343,21 +357,20 @@ td { padding: 3px 12px 3px 0; }
       liveTried[c] = 'loading';
       var q = 'latitude=' + ll[0] + '&longitude=' + ll[1] + '&timezone=Asia%2FTaipei';
       var jobs = [];
-      if (!hasCurrentForecast(c)) {
-        jobs.push(fetch('https://api.open-meteo.com/v1/forecast?' + q +
+      if (!hasCurrentForecast(c) || fromCache.forecast[c]) {
+        jobs.push(getJSON('https://api.open-meteo.com/v1/forecast?' + q +
           '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7')
-          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
           .then(function (j) {
             var d = j.daily || {};
             data.forecast[c] = (d.time || []).map(function (t, i) {
               function v(k) { return (d[k] || [])[i]; }
               return { date: t, code: v('weather_code'), tmax: v('temperature_2m_max'), tmin: v('temperature_2m_min'), rain: v('precipitation_probability_max') };
             });
+            delete fromCache.forecast[c];
           }).catch(function () {}));
       }
-      if (!data.air[c]) {
-        jobs.push(fetch('https://air-quality-api.open-meteo.com/v1/air-quality?' + q + '&current=us_aqi,pm2_5,pm10,ozone')
-          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      if (!data.air[c] || fromCache.air[c]) {
+        jobs.push(getJSON('https://air-quality-api.open-meteo.com/v1/air-quality?' + q + '&current=us_aqi,pm2_5,pm10,ozone')
           .then(function (j) {
             var cur = j.current || {};
             if (cur.us_aqi === null || cur.us_aqi === undefined) return;
@@ -365,10 +378,11 @@ td { padding: 3px 12px 3px 0; }
             data.air[c] = { aqi: Math.round(cur.us_aqi), pm25: rd(cur.pm2_5), pm10: rd(cur.pm10),
               o3: cur.ozone == null ? null : Math.round(cur.ozone / 1.96),
               time: (cur.time || '').replace('T', ' '), site: null, src: 'openmeteo' };
+            delete fromCache.air[c];
           }).catch(function () {}));
       }
       if (!jobs.length) { liveTried[c] = 'done'; return; }
-      Promise.all(jobs).then(function () { liveTried[c] = 'done'; if (c === city) { renderAir(); renderDays(); } });
+      Promise.all(jobs).then(function () { liveTried[c] = 'done'; saveCache(); if (c === city) { renderAir(); renderDays(); } });
     }
 
     function renderAir() {
@@ -423,6 +437,23 @@ td { padding: 3px 12px 3px 0; }
       renderDetail();
     }
 
+    // 最後一道保險:瀏覽器記住上次成功顯示的資料。頁面缺哪個城市就先拿來用,
+    // 同時照樣向 Open-Meteo 抓最新的,抓到就換掉。
+    var CACHE_KEY = 'mynews-wx-cache';
+    var fromCache = { forecast: {}, air: {} };
+    try {
+      var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+      Object.keys(cached.forecast || {}).forEach(function (c) {
+        if (!hasCurrentForecast(c)) { data.forecast[c] = cached.forecast[c]; fromCache.forecast[c] = true; }
+      });
+      Object.keys(cached.air || {}).forEach(function (c) {
+        if (!data.air[c]) { data.air[c] = cached.air[c]; fromCache.air[c] = true; }
+      });
+    } catch (e) {}
+    function saveCache() {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ forecast: data.forecast, air: data.air })); } catch (e) {}
+    }
+
     // 頁面若很久沒更新,把已經過去的日子拿掉。
     (function () {
       var today = todayTPE();
@@ -448,6 +479,7 @@ td { padding: 3px 12px 3px 0; }
       fetchLive(city); renderAir(); renderDays();
     });
     fetchLive(city); renderAir(); renderDays();
+    saveCache();
   })();
 })();
 </script>

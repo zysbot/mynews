@@ -189,7 +189,11 @@ def _reuse_forecast(prev):
 
 
 def collect():
-    """回傳要嵌進頁面的資料;抓不到的部分就是空的。"""
+    """回傳要嵌進頁面的資料。
+
+    抓取順序:這次即時抓 → 抓不到的城市沿用上一版網站裡的資料(預報只留今天以後)
+    → 頁面上仍缺的城市,由瀏覽器自己向 Open-Meteo 補抓,再不行用瀏覽器記住的上次資料。
+    """
     result = {
         "default": DEFAULT_CITY,
         "cities": [c[0] for c in CITIES],
@@ -203,11 +207,6 @@ def collect():
         print("天氣預報:%d 個城市" % len(result["forecast"]))
     except Exception as e:  # noqa: BLE001
         print("天氣預報抓取失敗:%s: %s" % (type(e).__name__, e))
-        try:
-            result["forecast"] = _reuse_forecast(fetch_previous())
-            print("天氣預報:沿用上一版網站的資料,%d 個城市" % len(result["forecast"]))
-        except Exception as e2:  # noqa: BLE001
-            print("上一版天氣資料也讀不到,略過:%s: %s" % (type(e2).__name__, e2))
 
     air = {}
     key = os.environ.get("MOENV_API_KEY")
@@ -224,8 +223,26 @@ def collect():
                 air.setdefault(city, v)
             print("空氣品質(Open-Meteo 補齊後):%d 個城市" % len(air))
         except Exception as e:  # noqa: BLE001
-            print("Open-Meteo 空氣品質抓取失敗,略過:%s: %s" % (type(e).__name__, e))
+            print("Open-Meteo 空氣品質抓取失敗:%s: %s" % (type(e).__name__, e))
     result["air"] = air
+
+    # 有任何城市缺資料,就用上一版網站的資料補(空氣品質會照樣標出它的資料時間)。
+    forecast = result["forecast"]
+    if len(forecast) < len(CITIES) or len(air) < len(CITIES):
+        try:
+            prev = fetch_previous()
+            n_f = n_a = 0
+            for city, days in _reuse_forecast(prev).items():
+                if not forecast.get(city):
+                    forecast[city] = days
+                    n_f += 1
+            for city, v in (prev.get("air") or {}).items():
+                if city not in air and v:
+                    air[city] = v
+                    n_a += 1
+            print("沿用上一版網站的資料:預報 %d 個城市、空氣品質 %d 個城市" % (n_f, n_a))
+        except Exception as e:  # noqa: BLE001
+            print("上一版網站的資料也讀不到,略過(頁面會在瀏覽器端補抓):%s: %s" % (type(e).__name__, e))
     return result
 
 
