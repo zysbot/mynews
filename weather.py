@@ -1,7 +1,7 @@
 """每日空氣品質與一週天氣預報。
 
 資料來源(都不用註冊、不用 API key):
-- 一週天氣:Open-Meteo 天氣預報 API(https://open-meteo.com/)
+- 一週天氣與目前天氣(含相對濕度):Open-Meteo 天氣預報 API(https://open-meteo.com/)
 - 空氣品質:Open-Meteo 空氣品質 API(CAMS 模式推估值,美國 EPA AQI 標準,
   台灣環境部的 AQI 分級跟這套一樣)
 
@@ -68,17 +68,27 @@ def _as_list(data):
     return data if isinstance(data, list) else [data]
 
 
+DAILY_VARS = ("weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
+              "relative_humidity_2m_mean,relative_humidity_2m_max,relative_humidity_2m_min")
+CURRENT_VARS = "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code"
+
+
 def fetch_forecast():
-    """回傳 {城市: [{date, code, tmax, tmin, rain}, ...7天]}。"""
+    """回傳 (預報, 目前天氣)。
+
+    預報:{城市: [{date, code, tmax, tmin, rain, rh, rhmax, rhmin}, ...7天]}
+    目前天氣:{城市: {temp, feels, rh, code, time}}(建置當下的值,頁面打開時瀏覽器會再抓即時的)
+    """
     params = {
         "latitude": ",".join(str(c[1]) for c in CITIES),
         "longitude": ",".join(str(c[2]) for c in CITIES),
-        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+        "daily": DAILY_VARS,
+        "current": CURRENT_VARS,
         "timezone": "Asia/Taipei",
         "forecast_days": 7,
     }
     url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(params)
-    out = {}
+    out, now = {}, {}
     for city, loc in zip(CITIES, _as_list(_get_json(url))):
         d = loc.get("daily") or {}
         days = []
@@ -92,9 +102,21 @@ def fetch_forecast():
                 "tmax": val("temperature_2m_max"),
                 "tmin": val("temperature_2m_min"),
                 "rain": val("precipitation_probability_max"),
+                "rh": _round(val("relative_humidity_2m_mean")),
+                "rhmax": _round(val("relative_humidity_2m_max")),
+                "rhmin": _round(val("relative_humidity_2m_min")),
             })
         out[city[0]] = days
-    return out
+        cur = loc.get("current") or {}
+        if cur.get("temperature_2m") is not None:
+            now[city[0]] = {
+                "temp": cur.get("temperature_2m"),
+                "feels": cur.get("apparent_temperature"),
+                "rh": _round(cur.get("relative_humidity_2m")),
+                "code": cur.get("weather_code"),
+                "time": (cur.get("time") or "").replace("T", " "),
+            }
+    return out, now
 
 
 def fetch_air_openmeteo():
@@ -200,11 +222,12 @@ def collect():
         # 給頁面用:建置時沒抓到的城市,瀏覽器會直接向 Open-Meteo 補抓。
         "coords": {c[0]: [c[1], c[2]] for c in CITIES},
         "forecast": {},
+        "now": {},
         "air": {},
     }
     try:
-        result["forecast"] = fetch_forecast()
-        print("天氣預報:%d 個城市" % len(result["forecast"]))
+        result["forecast"], result["now"] = fetch_forecast()
+        print("天氣預報:%d 個城市(目前天氣 %d 個)" % (len(result["forecast"]), len(result["now"])))
     except Exception as e:  # noqa: BLE001
         print("天氣預報抓取失敗:%s: %s" % (type(e).__name__, e))
 

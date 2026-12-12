@@ -2,156 +2,262 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>今日台灣新聞</title>
 <style>
 :root {
-  --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #e4e4e0;
-  --green: #2e7d4f; --blue: #2b5fa8; --center: #7a6a3a; --accent: #1d1d1f; --hot: #c0392b;
+  --bg: #f6f5f1; --card: #ffffff; --soft: #efeee9; --text: #1b1b1d; --muted: #5f5f66; --line: #e2e1db;
+  --green: #2a7449; --blue: #2858a0; --center: #6f5f2e; --accent: #1b1b1d; --hot: #b8322a; --wet: #1f6f9f;
+  --focus: #2858a0; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #161617; --card: #1f1f21; --text: #ececec; --muted: #9a9aa0; --line: #333336;
-    --green: #5fbf86; --blue: #7aa7e8; --center: #cdb876; --accent: #ececec; --hot: #ff6b5e;
+    --bg: #141415; --card: #1e1e20; --soft: #29292c; --text: #ededed; --muted: #a3a3aa; --line: #343438;
+    --green: #62c48b; --blue: #82adec; --center: #d2bd7b; --accent: #ededed; --hot: #ff7468; --wet: #6cc1f0;
+    --focus: #82adec; --shadow: none;
   }
 }
 :root[data-theme="light"] {
-  --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #e4e4e0;
-  --green: #2e7d4f; --blue: #2b5fa8; --center: #7a6a3a; --accent: #1d1d1f; --hot: #c0392b;
+  --bg: #f6f5f1; --card: #ffffff; --soft: #efeee9; --text: #1b1b1d; --muted: #5f5f66; --line: #e2e1db;
+  --green: #2a7449; --blue: #2858a0; --center: #6f5f2e; --accent: #1b1b1d; --hot: #b8322a; --wet: #1f6f9f;
+  --focus: #2858a0; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
 }
 :root[data-theme="dark"] {
-  --bg: #161617; --card: #1f1f21; --text: #ececec; --muted: #9a9aa0; --line: #333336;
-  --green: #5fbf86; --blue: #7aa7e8; --center: #cdb876; --accent: #ececec; --hot: #ff6b5e;
+  --bg: #141415; --card: #1e1e20; --soft: #29292c; --text: #ededed; --muted: #a3a3aa; --line: #343438;
+  --green: #62c48b; --blue: #82adec; --center: #d2bd7b; --accent: #ededed; --hot: #ff7468; --wet: #6cc1f0;
+  --focus: #82adec; --shadow: none;
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 150px; }
 body { margin: 0; background: var(--bg); color: var(--text);
-  font: 23px/1.55 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
-header { padding: 20px 16px 8px; max-width: 1400px; margin: 0 auto; display: flex;
-  justify-content: space-between; align-items: flex-start; gap: 10px; }
-h1 { margin: 0; font-size: 30px; }
-.sub { color: var(--muted); font-size: 21px; margin-top: 4px; }
-.theme-btn { border: 1px solid var(--line); background: var(--card); color: var(--text);
-  border-radius: 999px; padding: 6px 14px; font-size: 21px; cursor: pointer; white-space: nowrap; }
-.toolbar { max-width: 1400px; margin: 0 auto; padding: 4px 16px 10px; display: flex; gap: 8px;
-  flex-wrap: wrap; align-items: center; }
+  font: 23px/1.65 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  letter-spacing: .01em; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1400px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+
+/* 頁首 */
+header.wrap { padding-top: 22px; padding-bottom: 6px; display: flex; justify-content: space-between;
+  align-items: flex-start; gap: 12px; }
+h1 { margin: 0; font-size: 32px; line-height: 1.3; letter-spacing: .02em; }
+.sub { color: var(--muted); font-size: 20px; margin-top: 4px; line-height: 1.5; }
+.pill { border: 1px solid var(--line); background: var(--card); border-radius: 999px; min-height: 44px;
+  padding: 6px 16px; font-size: 20px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.pill:hover { border-color: var(--muted); }
+
+/* 天氣與空氣 */
+.wx { padding-top: 10px; padding-bottom: 6px; }
+.wx-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.wx-head h2 { margin: 0; font-size: 26px; }
+.wx-head select { border: 1px solid var(--line); background: var(--card); border-radius: 10px;
+  min-height: 44px; padding: 4px 12px; font-size: 21px; }
+.wx-summary { color: var(--muted); font-size: 20px; }
+.wx-head .pill { margin-left: auto; }
+.wx-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2.3fr); gap: 14px; }
+.wx-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (max-width: 900px) { .wx-grid { grid-template-columns: 1fr; } }
+.wx-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+  min-width: 0; box-shadow: var(--shadow); }
+.wx-card h3 { margin: 0 0 8px; font-size: 21px; color: var(--muted); font-weight: 600; }
+.now-main { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.now-temp { font-size: 52px; font-weight: 700; line-height: 1; }
+.now-ico { font-size: 44px; line-height: 1; }
+.now-desc { font-size: 23px; font-weight: 600; }
+.now-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.stat { background: var(--soft); border-radius: 10px; padding: 8px 12px; }
+.stat .k { color: var(--muted); font-size: 18px; display: block; line-height: 1.4; }
+.stat .v { font-size: 26px; font-weight: 700; line-height: 1.3; }
+.stat .v.wet { color: var(--wet); }
+.stat .t { font-size: 18px; color: var(--muted); margin-left: 4px; font-weight: 500; }
+.aqi-main { display: flex; align-items: center; gap: 14px; }
+.aqi-num { font-size: 44px; font-weight: 700; line-height: 1; min-width: 2.3em; text-align: center;
+  padding: 10px 10px; border-radius: 12px; color: #1b1b1d; }
+.aqi-status { font-size: 23px; font-weight: 600; line-height: 1.4; }
+.aqi-detail, .wx-small { color: var(--muted); font-size: 18px; line-height: 1.5; }
+.wx-small { margin: 8px 0 0; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 700px) {
+  .days { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px;
+    margin: 0 -4px; padding-left: 4px; padding-right: 4px; }
+  .day { flex: 0 0 104px; scroll-snap-align: start; }
+}
+.day { border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 8px 4px;
+  text-align: center; font-size: 19px; line-height: 1.45; min-width: 0; }
+.day.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: var(--card); }
+.day .dname { font-weight: 600; }
+.day .ico { font-size: 30px; line-height: 1.35; }
+.day .hi { color: var(--hot); font-weight: 700; } .day .lo { color: var(--blue); font-weight: 600; }
+.day .rh { color: var(--wet); }
+.day-detail { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 21px; }
+.day-detail .big { font-size: 24px; font-weight: 700; display: block; margin-bottom: 4px; }
+.day-detail .row { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.day-detail b.hi { color: var(--hot); } .day-detail b.lo { color: var(--blue); } .day-detail b.wet { color: var(--wet); }
+
+/* 搜尋列 */
+.toolbar { padding-top: 12px; padding-bottom: 4px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .toolbar input[type="search"], .toolbar select { border: 1px solid var(--line); background: var(--card);
-  color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 21px; }
-.toolbar input[type="search"] { flex: 1 1 220px; min-width: 160px; }
-.viewbtn { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
-  padding: 6px 14px; font-size: 21px; cursor: pointer; }
-.viewbtn.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-.tabs { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 16px;
-  display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto; border-bottom: 1px solid var(--line); }
-.tab { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
-  padding: 5px 12px; font-size: 22px; cursor: pointer; }
-.tab span { color: var(--muted); font-size: 20px; }
-.tab.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-.tab.on span { color: var(--bg); opacity: .7; }
-main { max-width: 1400px; margin: 0 auto; padding: 14px 16px; }
-#view-stance[hidden] { display: none; }
-.stance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 900px) { .stance-grid { grid-template-columns: 1fr; } }
-.col { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
-.col h2 { margin: 0; font-size: 25px; padding-left: 8px; border-left: 4px solid; }
+  border-radius: 12px; min-height: 48px; padding: 6px 14px; font-size: 21px; }
+.toolbar input[type="search"] { flex: 1 1 260px; min-width: 0; }
+.toolbar select { flex: 0 1 auto; max-width: 100%; }
+
+/* 固定在上方的切換列 */
+.bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+  box-shadow: 0 6px 12px -10px rgba(0,0,0,.25); }
+.bar .wrap { padding-top: 8px; padding-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
+.seg, .tabs, .stance-switch { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch; }
+.seg::-webkit-scrollbar, .tabs::-webkit-scrollbar, .stance-switch::-webkit-scrollbar { display: none; }
+@media (min-width: 901px) { .tabs { flex-wrap: wrap; overflow: visible; } }
+.viewbtn, .tab, .sbtn { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px;
+  min-height: 44px; padding: 4px 16px; font-size: 21px; white-space: nowrap; }
+.viewbtn { font-weight: 600; }
+.tab span, .sbtn span { color: var(--muted); font-size: 18px; margin-left: 2px; }
+.viewbtn.on, .tab.on, .sbtn.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.tab.on span, .sbtn.on span { color: var(--bg); opacity: .75; }
+.status-line { padding-top: 10px; color: var(--muted); font-size: 19px; display: flex; gap: 12px;
+  align-items: center; flex-wrap: wrap; min-height: 44px; }
+.linkbtn { border: 0; background: none; color: var(--blue); text-decoration: underline; padding: 6px 2px;
+  font-size: 19px; min-height: 44px; }
+
+/* 新聞列表 */
+main.wrap { padding-top: 8px; padding-bottom: 20px; }
+.stance-switch { margin-bottom: 12px; }
+@media (min-width: 901px) { .stance-switch { display: none; } }
+.stance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 900px) {
+  .stance-grid { grid-template-columns: 1fr; }
+  .stance-grid[data-only="green"] .col:not(.green),
+  .stance-grid[data-only="blue"] .col:not(.blue),
+  .stance-grid[data-only="center"] .col:not(.center) { display: none; }
+}
+.col { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px 8px;
+  min-width: 0; box-shadow: var(--shadow); }
+.col h2 { margin: 0; font-size: 25px; line-height: 1.4; padding-left: 10px; border-left: 5px solid; }
 .col.green h2 { border-color: var(--green); } .col.blue h2 { border-color: var(--blue); } .col.center h2 { border-color: var(--center); }
-.srcs { color: var(--muted); font-size: 20px; margin: 4px 0 6px; }
+.srcs { color: var(--muted); font-size: 18px; margin: 4px 0 8px; line-height: 1.5; }
 ul { list-style: none; margin: 0; padding: 0; }
-li { padding: 8px 0; border-top: 1px solid var(--line); }
+li { padding: 12px 0; border-top: 1px solid var(--line); line-height: 1.55; }
 li a { color: var(--text); text-decoration: none; font-weight: 500; }
 li a:visited { color: var(--muted); }
-li a:hover { text-decoration: underline; }
-.meta { color: var(--muted); font-size: 20px; margin-top: 2px; }
+li a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.meta { color: var(--muted); font-size: 18px; margin-top: 4px; line-height: 1.45; }
 .col.green .meta b { color: var(--green); } .col.blue .meta b { color: var(--blue); } .col.center .meta b { color: var(--center); }
-.hot { color: var(--hot); font-size: 19px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
-.empty, .empty-events { color: var(--muted); font-size: 21px; }
-#view-events[hidden] { display: none; }
-#view-events { display: flex; flex-direction: column; gap: 14px; }
-.event { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.hot { display: inline-block; color: var(--hot); font-size: 17px; font-weight: 700; margin-left: 8px;
+  white-space: nowrap; vertical-align: 2px; }
+.empty, .empty-events { color: var(--muted); font-size: 20px; }
+.more-btn { display: block; width: 100%; margin: 6px 0 8px; min-height: 48px; border: 1px dashed var(--line);
+  background: var(--soft); border-radius: 12px; font-size: 20px; font-weight: 600; }
+.more-btn:hover { border-color: var(--muted); }
+#view-events { display: flex; flex-direction: column; gap: 16px; }
+.event { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px 6px;
+  box-shadow: var(--shadow); }
 .event h3 { margin: 0 0 6px; font-size: 23px; }
-.event h3 .et { color: var(--muted); font-size: 19px; font-weight: 400; }
-.event li { display: flex; align-items: baseline; gap: 8px; }
-.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.event h3 .et { color: var(--muted); font-size: 18px; font-weight: 400; }
+.event li, .col.intl-wide li { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.event li > a, .col.intl-wide li > a { flex: 1 1 0; min-width: 0; }
+.event li .meta, .col.intl-wide li .meta { flex-basis: 100%; padding-left: 20px; margin-top: 0; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .dot.green { background: var(--green); } .dot.blue { background: var(--blue); } .dot.center { background: var(--center); }
-#view-intl[hidden] { display: none; }
-.intl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.col.intl h2 { border-left: 4px solid var(--muted); font-size: 23px; }
-.intl-note { color: var(--muted); font-size: 20px; margin: 0 0 12px; }
-.title-orig { color: var(--muted); opacity: .85; font-size: 0.78em; margin-top: 2px; }
-.flag { margin-right: 5px; }
+.intl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.col.intl h2 { border-left: 5px solid var(--muted); font-size: 23px; }
+.intl-note { color: var(--muted); font-size: 19px; margin: 0 0 12px; line-height: 1.6; }
+.title-orig { color: var(--muted); font-size: .78em; margin-top: 2px; }
+.flag { margin-right: 6px; }
 .intl-events { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; margin-bottom: 4px; }
 .intl-events h2 { font-size: 23px; margin: 0; }
-.intl-events .event li { display: flex; align-items: baseline; gap: 8px; }
-#view-world[hidden] { display: none; }
-.col.intl-wide li { display: flex; align-items: baseline; gap: 8px; }
-/* 天氣與空氣品質 */
-.wx { max-width: 1400px; margin: 0 auto; padding: 4px 16px 10px; }
-.wx[hidden] { display: none; }
-.wx-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-.wx-head h2 { margin: 0; font-size: 25px; }
-.wx-head select { border: 1px solid var(--line); background: var(--card); color: var(--text);
-  border-radius: 8px; padding: 5px 10px; font-size: 21px; }
-.wx-grid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr); gap: 14px; }
-@media (max-width: 900px) { .wx-grid { grid-template-columns: 1fr; } }
-.wx-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
-.wx-card h3 { margin: 0 0 6px; font-size: 22px; }
-.aqi-main { display: flex; align-items: center; gap: 12px; }
-.aqi-num { font-size: 46px; font-weight: 700; line-height: 1; min-width: 2.2em; text-align: center;
-  padding: 8px 10px; border-radius: 10px; color: #1d1d1f; }
-.aqi-status { font-size: 23px; font-weight: 600; }
-.aqi-detail, .wx-small { color: var(--muted); font-size: 19px; }
-.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-@media (max-width: 700px) { .days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.day { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 10px;
-  padding: 6px 4px; text-align: center; cursor: pointer; font: inherit; font-size: 19px; min-width: 0; }
-.day.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: var(--card); }
-.day .ico { font-size: 28px; line-height: 1.3; }
-.day .hi { color: var(--hot); font-weight: 600; } .day .lo { color: var(--blue); }
-.day-detail { margin-top: 10px; font-size: 22px; }
-.day-detail .big { font-size: 26px; font-weight: 600; }
-footer { max-width: 1400px; margin: 0 auto; padding: 8px 16px 40px; color: var(--muted); font-size: 21px; }
+
+/* 回到頂端 */
+.totop { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 6;
+  width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--line); background: var(--card);
+  font-size: 26px; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+
+footer.wrap { padding-top: 8px; padding-bottom: 80px; color: var(--muted); font-size: 19px; line-height: 1.7; }
 details { margin-top: 10px; }
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 table { border-collapse: collapse; margin-top: 8px; }
-td { padding: 3px 12px 3px 0; }
-.good { color: var(--green); } .warn { color: var(--center); } .bad { color: #c0392b; }
+td { padding: 4px 14px 4px 0; }
+.good { color: var(--green); } .warn { color: var(--center); } .bad { color: var(--hot); }
+
+@media (max-width: 600px) {
+  .wrap { padding-left: 12px; padding-right: 12px; }
+  h1 { font-size: 28px; }
+  .sub { font-size: 18px; }
+  .col, .event { padding-left: 14px; padding-right: 14px; }
+  .now-temp { font-size: 46px; }
+  html { scroll-padding-top: 170px; }
+}
 </style>
 </head>
 <body>
-<header>
+<header class="wrap">
   <div>
     <h1>今日台灣新聞</h1>
-    <div class="sub">更新時間:{{BUILT_AT}}(台北時間)· 只列最近 {{MAX_AGE}} 小時 · 點標題會開到原媒體網站</div>
+    <div class="sub">更新:{{BUILT_AT}}(台北時間)· 只列最近 {{MAX_AGE}} 小時 · 點標題開到原媒體網站</div>
   </div>
-  <button class="theme-btn" id="themeBtn" type="button">🌙 深色模式</button>
+  <button class="pill" id="themeBtn" type="button">🌙 深色</button>
 </header>
-<section class="wx" id="wx" hidden>
+
+<section class="wx wrap" id="wx" hidden aria-label="天氣與空氣">
   <div class="wx-head">
     <h2>🌤️ 天氣與空氣</h2>
     <select id="wxCity" aria-label="選擇城市"></select>
+    <span class="wx-summary" id="wxSummary"></span>
+    <button class="pill" id="wxToggle" type="button" aria-expanded="true" aria-controls="wxBody">收合</button>
   </div>
-  <div class="wx-grid">
-    <div class="wx-card" id="aqiCard">
-      <h3>今日空氣品質</h3>
-      <div id="aqiBody"></div>
+  <div class="wx-grid" id="wxBody">
+    <div class="wx-side">
+      <div class="wx-card">
+        <h3>現在 <span class="wx-small" id="nowTime" style="margin:0"></span></h3>
+        <div id="nowBody"></div>
+      </div>
+      <div class="wx-card" id="aqiCard">
+        <h3>空氣品質</h3>
+        <div id="aqiBody"></div>
+      </div>
     </div>
     <div class="wx-card">
-      <h3>一週天氣 <span class="wx-small" id="wxRange"></span></h3>
+      <h3>一週天氣 <span class="wx-small" id="wxRange" style="margin:0"></span></h3>
       <div class="days" id="wxDays"></div>
       <div class="day-detail" id="wxDetail"></div>
     </div>
   </div>
 </section>
 <script type="application/json" id="wx-data">{{WX_JSON}}</script>
-<div class="toolbar">
-  <input type="search" id="search" placeholder="搜尋關鍵字(例如:台積電)…">
-  <select id="sourceSel">{{SOURCE_OPTS}}</select>
-  <button class="viewbtn on" id="viewStanceBtn" type="button">依立場</button>
-  <button class="viewbtn" id="viewEventsBtn" type="button">🔥 熱門議題</button>
-  <button class="viewbtn" id="viewWorldBtn" type="button">🌏 台灣看世界</button>
-  <button class="viewbtn" id="viewIntlBtn" type="button">🌍 國際視角</button>
+
+<div class="toolbar wrap">
+  <input type="search" id="search" placeholder="🔍 搜尋標題關鍵字(例如:台積電)" aria-label="搜尋標題" enterkeyhint="search">
+  <select id="sourceSel" aria-label="只看某家媒體">{{SOURCE_OPTS}}</select>
 </div>
-<nav class="tabs">{{TABS}}</nav>
-<main>
-  <div id="view-stance" class="stance-grid">{{COLUMNS}}</div>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="seg" role="group" aria-label="檢視方式">
+      <button class="viewbtn on" id="viewStanceBtn" type="button" data-view="stance" aria-pressed="true">📰 依立場</button>
+      <button class="viewbtn" id="viewEventsBtn" type="button" data-view="events" aria-pressed="false">🔥 熱門議題</button>
+      <button class="viewbtn" id="viewWorldBtn" type="button" data-view="world" aria-pressed="false">🌏 台灣看世界</button>
+      <button class="viewbtn" id="viewIntlBtn" type="button" data-view="intl" aria-pressed="false">🌍 國際視角</button>
+    </div>
+    <nav class="tabs" aria-label="主題">{{TABS}}</nav>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="status-line" id="statusLine" aria-live="polite">
+    <span id="countText"></span>
+    <button class="linkbtn" id="clearBtn" type="button" hidden>清除篩選</button>
+  </div>
+  <div id="view-stance">
+    <div class="stance-switch" role="group" aria-label="手機上只看某一欄">
+      <button class="sbtn on" type="button" data-only="all">三欄都看</button>
+      <button class="sbtn" type="button" data-only="green">偏綠</button>
+      <button class="sbtn" type="button" data-only="blue">偏藍</button>
+      <button class="sbtn" type="button" data-only="center">中間</button>
+    </div>
+    <div class="stance-grid" id="stanceGrid">{{COLUMNS}}</div>
+  </div>
   <div id="view-events" hidden>{{EVENTS}}</div>
   <div id="view-world" hidden>
     <p class="intl-note">台灣各家媒體(不分立場)標成「兩岸國際」的新聞放在一起,圓點顏色是該媒體在三欄對照裡的立場(綠/藍/中間)。</p>
@@ -162,8 +268,11 @@ td { padding: 3px 12px 3px 0; }
     {{INTL}}
   </div>
 </main>
-<footer>
-  <p>🌤️ 天氣與空氣:一週天氣來自 Open-Meteo 預報;空氣品質預設是 Open-Meteo 的模式推估值(AQI 分級與環境部相同),若有設定環境部金鑰則改用環境部測站實測值。資料在每次更新新聞時一起抓,不是即時。城市選擇會記在這台裝置上。</p>
+
+<button class="totop" id="toTop" type="button" aria-label="回到頂端" hidden>↑</button>
+
+<footer class="wrap">
+  <p>🌤️ 天氣與空氣:一週天氣、目前氣溫與相對濕度來自 Open-Meteo 預報;「現在」那格會在打開頁面時重新抓一次即時值,抓不到就顯示上次更新新聞時的值。空氣品質預設是 Open-Meteo 的模式推估值(AQI 分級與環境部相同),若有設定環境部金鑰則改用環境部測站實測值。城市選擇與收合狀態會記在這台裝置上。</p>
   <p>立場分欄是常見的媒體傾向粗略歸類,只是方便對照不同角度的報導,不是對任何媒體的評價。</p>
   <p>主題分類:有分版 RSS 的來源(自由時報、中央社)直接用媒體自己的版別;其他來源用標題關鍵字自動判斷,難免有歸錯,判斷不出來的放「其他」。「國際視角」的英文標題改用英文關鍵字判斷,一樣難免有歸錯。</p>
   <p>🔥 熱門標記與「熱門議題」分組,是用標題文字相似度粗略判斷不同媒體是不是在報同一件事,不是真的語意理解,抓得到用詞接近的同一事件,抓不到用詞差很多的同一則新聞,僅供參考。</p>
@@ -174,42 +283,86 @@ td { padding: 3px 12px 3px 0; }
 </footer>
 <script>
 (function () {
-  var state = { topic: 'all', source: 'all', query: '' };
+  var PAGE = 25; // 每欄先顯示幾則,其餘按「顯示更多」
+  var state = { topic: 'all', source: 'all', query: '', view: 'stance' };
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
+  // ---- 篩選 ----
   function applyTopicTab(btn) {
     state.topic = btn.dataset.topic;
-    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b === btn); });
+    document.querySelectorAll('.tab').forEach(function (b) {
+      var on = b === btn; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    resetExpanded();
     applyFilters();
   }
   document.querySelectorAll('.tab').forEach(function (btn) {
+    btn.setAttribute('aria-pressed', btn.classList.contains('on') ? 'true' : 'false');
     btn.addEventListener('click', function () { applyTopicTab(btn); });
   });
-
-  document.getElementById('sourceSel').addEventListener('change', function (ev) {
-    state.source = ev.target.value;
-    applyFilters();
+  var sourceSel = document.getElementById('sourceSel');
+  var searchEl = document.getElementById('search');
+  sourceSel.addEventListener('change', function () { state.source = sourceSel.value; resetExpanded(); applyFilters(); });
+  var searchTimer;
+  searchEl.addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { state.query = searchEl.value.trim().toLowerCase(); applyFilters(); }, 150);
   });
-  document.getElementById('search').addEventListener('input', function (ev) {
-    state.query = ev.target.value.trim().toLowerCase();
-    applyFilters();
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    searchEl.value = ''; state.query = '';
+    sourceSel.value = 'all'; state.source = 'all';
+    var all = document.querySelector('.tab[data-topic="all"]');
+    if (all) applyTopicTab(all); else applyFilters();
   });
 
   function matches(li) {
     if (state.topic !== 'all' && li.dataset.topic !== state.topic) return false;
     if (state.source !== 'all' && li.dataset.source !== state.source) return false;
-    if (state.query && li.dataset.title.indexOf(state.query) === -1) return false;
+    if (state.query && (li.dataset.title || '').indexOf(state.query) === -1) return false;
     return true;
   }
 
+  function resetExpanded() {
+    document.querySelectorAll('.col[data-expanded]').forEach(function (c) { c.removeAttribute('data-expanded'); });
+  }
+
+  // 一個欄位:篩選 + 只先顯示 PAGE 則(搜尋時全部顯示)
+  function filterCol(col) {
+    var shown = 0, extra = 0;
+    var expanded = col.hasAttribute('data-expanded') || !!state.query;
+    col.querySelectorAll('li[data-topic]').forEach(function (li) {
+      var on = matches(li);
+      if (on) {
+        shown++;
+        if (!expanded && shown > PAGE) { on = false; extra++; }
+      }
+      li.hidden = !on;
+    });
+    var empty = col.querySelector('.empty');
+    if (empty) empty.hidden = shown > 0;
+    var more = col.querySelector('.more-btn');
+    if (extra > 0) {
+      if (!more) {
+        more = document.createElement('button');
+        more.type = 'button'; more.className = 'more-btn';
+        more.addEventListener('click', function () { col.setAttribute('data-expanded', ''); filterCol(col); });
+        col.appendChild(more);
+      }
+      more.textContent = '顯示更多(還有 ' + extra + ' 則)';
+      more.hidden = false;
+    } else if (more) {
+      more.hidden = true;
+    }
+    return shown;
+  }
+
   function applyFilters() {
-    document.querySelectorAll('#view-stance .col').forEach(function (col) {
-      var shown = 0;
-      col.querySelectorAll('li[data-topic]').forEach(function (li) {
-        var on = matches(li);
-        li.hidden = !on; if (on) shown++;
-      });
-      var empty = col.querySelector('.empty');
-      if (empty) empty.hidden = shown > 0;
+    var counts = { stance: 0, events: 0, world: 0, intl: 0 };
+    document.querySelectorAll('#view-stance .col').forEach(function (col) { counts.stance += filterCol(col); });
+    document.querySelectorAll('#view-world .col, #view-intl .col').forEach(function (col) {
+      var n = filterCol(col);
+      if (col.closest('#view-world')) counts.world += n; else counts.intl += n;
     });
     document.querySelectorAll('#view-events .event, #view-intl .event').forEach(function (card) {
       var shown = 0;
@@ -218,55 +371,78 @@ td { padding: 3px 12px 3px 0; }
         li.hidden = !on; if (on) shown++;
       });
       card.hidden = shown === 0;
+      if (card.closest('#view-events') && shown) counts.events++;
     });
-    document.querySelectorAll('#view-world .col, #view-intl .col').forEach(function (col) {
-      var shown = 0;
-      col.querySelectorAll('li[data-topic]').forEach(function (li) {
-        var on = matches(li);
-        li.hidden = !on; if (on) shown++;
-      });
-      var empty = col.querySelector('.empty');
-      if (empty) empty.hidden = shown > 0;
-    });
+    var filtered = state.topic !== 'all' || state.source !== 'all' || !!state.query;
+    var unit = state.view === 'events' ? ' 個議題' : ' 則';
+    document.getElementById('countText').textContent =
+      (filtered ? '符合條件:' : '共 ') + counts[state.view] + unit;
+    document.getElementById('clearBtn').hidden = !filtered;
   }
 
-  var views = [
-    { btn: document.getElementById('viewStanceBtn'), view: document.getElementById('view-stance') },
-    { btn: document.getElementById('viewEventsBtn'), view: document.getElementById('view-events') },
-    { btn: document.getElementById('viewWorldBtn'), view: document.getElementById('view-world') },
-    { btn: document.getElementById('viewIntlBtn'), view: document.getElementById('view-intl') },
-  ];
-  views.forEach(function (v) {
-    v.btn.addEventListener('click', function () {
-      views.forEach(function (o) {
-        o.btn.classList.toggle('on', o === v);
-        o.view.hidden = o !== v;
-      });
-    });
+  // ---- 檢視切換(記住上次選的) ----
+  var views = {};
+  document.querySelectorAll('.viewbtn').forEach(function (btn) {
+    views[btn.dataset.view] = { btn: btn, view: document.getElementById('view-' + btn.dataset.view) };
+    btn.addEventListener('click', function () { setView(btn.dataset.view, true); });
   });
+  function setView(name, scroll) {
+    if (!views[name]) name = 'stance';
+    state.view = name;
+    Object.keys(views).forEach(function (k) {
+      var on = k === name;
+      views[k].btn.classList.toggle('on', on);
+      views[k].btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      views[k].view.hidden = !on;
+    });
+    store('mynews-view', name);
+    applyFilters();
+    if (scroll) {
+      var top = document.querySelector('.bar').getBoundingClientRect().top + window.scrollY;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    }
+  }
 
-  // 深色模式手動切換(預設跟系統,按過一次之後記住選擇)
+  // ---- 手機上只看某一欄 ----
+  var grid = document.getElementById('stanceGrid');
+  function setOnly(name) {
+    document.querySelectorAll('.sbtn').forEach(function (b) {
+      var on = b.dataset.only === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (name === 'all') grid.removeAttribute('data-only'); else grid.setAttribute('data-only', name);
+    store('mynews-only', name);
+  }
+  document.querySelectorAll('.sbtn').forEach(function (b) {
+    b.addEventListener('click', function () { setOnly(b.dataset.only); });
+  });
+  setOnly(load('mynews-only') || 'all');
+
+  setView(load('mynews-view') || 'stance', false);
+
+  // ---- 回到頂端 ----
+  var toTop = document.getElementById('toTop');
+  window.addEventListener('scroll', function () { toTop.hidden = window.scrollY < 800; }, { passive: true });
+  toTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+  // ---- 深色模式手動切換(預設跟系統,按過一次之後記住選擇) ----
   var root = document.documentElement;
   var themeBtn = document.getElementById('themeBtn');
-  function syncThemeBtn() {
+  function isDark() {
     var t = root.getAttribute('data-theme');
-    var dark = t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    themeBtn.textContent = dark ? '☀️ 淺色模式' : '🌙 深色模式';
+    return t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
   }
-  try {
-    var saved = localStorage.getItem('mynews-theme');
-    if (saved) root.setAttribute('data-theme', saved);
-  } catch (e) {}
+  function syncThemeBtn() { themeBtn.textContent = isDark() ? '☀️ 淺色' : '🌙 深色'; }
+  var savedTheme = load('mynews-theme');
+  if (savedTheme) root.setAttribute('data-theme', savedTheme);
   syncThemeBtn();
   themeBtn.addEventListener('click', function () {
-    var dark = (root.getAttribute('data-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-    var next = dark ? 'light' : 'dark';
+    var next = isDark() ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
-    try { localStorage.setItem('mynews-theme', next); } catch (e) {}
+    store('mynews-theme', next);
     syncThemeBtn();
   });
 
-  // 相對時間:幾分鐘前 / 幾小時前,比固定日期更有感
+  // ---- 相對時間:幾分鐘前 / 幾小時前 ----
   function relTime(ts) {
     if (!ts) return '';
     var diff = Math.floor(Date.now() / 1000) - ts;
@@ -284,20 +460,37 @@ td { padding: 3px 12px 3px 0; }
   updateTimes();
   setInterval(updateTimes, 60000);
 
-  // 天氣與空氣品質:資料在建置時抓好嵌在頁面裡。建置時沒抓到(或預報已過期)的城市,
-  // 瀏覽器會直接向 Open-Meteo 補抓(它允許跨網域呼叫、免金鑰)。
+  // ---- 天氣與空氣品質 ----
+  // 資料在建置時抓好嵌在頁面裡。「現在」那格打開頁面時會向 Open-Meteo 再抓一次即時值;
+  // 建置時沒抓到(或預報已過期、缺濕度)的城市,也由瀏覽器直接補抓(Open-Meteo 允許跨網域、免金鑰)。
   (function () {
     var data;
     try { data = JSON.parse(document.getElementById('wx-data').textContent || '{}'); } catch (e) { return; }
     if (!data || !data.cities || !data.cities.length) return;
     data.forecast = data.forecast || {};
     data.air = data.air || {};
+    data.now = data.now || {};
     var wx = document.getElementById('wx');
     var sel = document.getElementById('wxCity');
     var daysEl = document.getElementById('wxDays');
     var detailEl = document.getElementById('wxDetail');
     var aqiBody = document.getElementById('aqiBody');
+    var nowBody = document.getElementById('nowBody');
+    var nowTime = document.getElementById('nowTime');
+    var summaryEl = document.getElementById('wxSummary');
+    var body = document.getElementById('wxBody');
+    var toggle = document.getElementById('wxToggle');
     wx.hidden = false;
+
+    function setCollapsed(c) {
+      body.hidden = c;
+      toggle.textContent = c ? '展開' : '收合';
+      toggle.setAttribute('aria-expanded', c ? 'false' : 'true');
+      summaryEl.hidden = !c;
+      store('mynews-wx-collapsed', c ? '1' : '0');
+    }
+    toggle.addEventListener('click', function () { setCollapsed(!body.hidden); });
+    setCollapsed(load('mynews-wx-collapsed') === '1');
 
     var WMO = {
       0: ['☀️', '晴'], 1: ['🌤️', '晴時多雲'], 2: ['⛅', '多雲'], 3: ['☁️', '陰'],
@@ -317,12 +510,17 @@ td { padding: 3px 12px 3px 0; }
       if (v <= 300) return ['非常不健康', '#a873c9', '#fff'];
       return ['危害', '#a0463c', '#fff'];
     }
-    function n(v, unit) { return (v === null || v === undefined) ? '—' : Math.round(v) + (unit || ''); }
-    var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
-    function todayTPE() {
-      var d = new Date(Date.now() + 8 * 3600 * 1000);
-      return d.toISOString().slice(0, 10);
+    function rhLevel(v) {
+      if (v === null || v === undefined) return '';
+      if (v < 40) return '乾燥';
+      if (v <= 70) return '舒適';
+      if (v <= 85) return '潮濕';
+      return '很潮濕';
     }
+    function has(v) { return v !== null && v !== undefined; }
+    function n(v, unit) { return has(v) ? Math.round(v) + (unit || '') : '—'; }
+    var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+    function todayTPE() { return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); }
     function dayLabel(date) {
       var p = date.split('-');
       var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
@@ -335,6 +533,9 @@ td { padding: 3px 12px 3px 0; }
     function hasCurrentForecast(c) {
       var today = todayTPE();
       return (data.forecast[c] || []).some(function (d) { return d.date >= today; });
+    }
+    function forecastHasHumidity(c) {
+      return (data.forecast[c] || []).some(function (d) { return has(d.rh); });
     }
     // 瀏覽器端抓取:逾時 12 秒,失敗再試兩次。
     function getJSON(url, tries) {
@@ -351,85 +552,132 @@ td { padding: 3px 12px 3px 0; }
           });
     }
     var liveTried = {};
+    var liveNow = {};
     function fetchLive(c) {
       var ll = (data.coords || {})[c];
       if (!ll || liveTried[c]) return;
       liveTried[c] = 'loading';
       var q = 'latitude=' + ll[0] + '&longitude=' + ll[1] + '&timezone=Asia%2FTaipei';
       var jobs = [];
-      if (!hasCurrentForecast(c) || fromCache.forecast[c]) {
-        jobs.push(getJSON('https://api.open-meteo.com/v1/forecast?' + q +
-          '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7')
-          .then(function (j) {
-            var d = j.daily || {};
-            data.forecast[c] = (d.time || []).map(function (t, i) {
-              function v(k) { return (d[k] || [])[i]; }
-              return { date: t, code: v('weather_code'), tmax: v('temperature_2m_max'), tmin: v('temperature_2m_min'), rain: v('precipitation_probability_max') };
-            });
-            delete fromCache.forecast[c];
-          }).catch(function () {}));
-      }
+      var needDaily = !hasCurrentForecast(c) || fromCache.forecast[c] || !forecastHasHumidity(c);
+      var fUrl = 'https://api.open-meteo.com/v1/forecast?' + q +
+        '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code' +
+        (needDaily ? '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,' +
+          'relative_humidity_2m_mean,relative_humidity_2m_max,relative_humidity_2m_min&forecast_days=7' : '');
+      jobs.push(getJSON(fUrl).then(function (j) {
+        var cur = j.current || {};
+        if (has(cur.temperature_2m)) {
+          data.now[c] = { temp: cur.temperature_2m, feels: cur.apparent_temperature,
+            rh: has(cur.relative_humidity_2m) ? Math.round(cur.relative_humidity_2m) : null,
+            code: cur.weather_code, time: (cur.time || '').replace('T', ' ') };
+          liveNow[c] = true;
+        }
+        if (needDaily && j.daily) {
+          var d = j.daily;
+          data.forecast[c] = (d.time || []).map(function (t, i) {
+            function v(k) { return (d[k] || [])[i]; }
+            function r(k) { var x = v(k); return has(x) ? Math.round(x) : null; }
+            return { date: t, code: v('weather_code'), tmax: v('temperature_2m_max'), tmin: v('temperature_2m_min'),
+              rain: v('precipitation_probability_max'), rh: r('relative_humidity_2m_mean'),
+              rhmax: r('relative_humidity_2m_max'), rhmin: r('relative_humidity_2m_min') };
+          });
+          delete fromCache.forecast[c];
+        }
+      }).catch(function () {}));
       if (!data.air[c] || fromCache.air[c]) {
         jobs.push(getJSON('https://air-quality-api.open-meteo.com/v1/air-quality?' + q + '&current=us_aqi,pm2_5,pm10,ozone')
           .then(function (j) {
             var cur = j.current || {};
-            if (cur.us_aqi === null || cur.us_aqi === undefined) return;
-            function rd(x) { return (x === null || x === undefined) ? null : Math.round(x); }
+            if (!has(cur.us_aqi)) return;
+            function rd(x) { return has(x) ? Math.round(x) : null; }
             data.air[c] = { aqi: Math.round(cur.us_aqi), pm25: rd(cur.pm2_5), pm10: rd(cur.pm10),
-              o3: cur.ozone == null ? null : Math.round(cur.ozone / 1.96),
+              o3: has(cur.ozone) ? Math.round(cur.ozone / 1.96) : null,
               time: (cur.time || '').replace('T', ' '), site: null, src: 'openmeteo' };
             delete fromCache.air[c];
           }).catch(function () {}));
       }
-      if (!jobs.length) { liveTried[c] = 'done'; return; }
-      Promise.all(jobs).then(function () { liveTried[c] = 'done'; saveCache(); if (c === city) { renderAir(); renderDays(); } });
+      Promise.all(jobs).then(function () { liveTried[c] = 'done'; saveCache(); if (c === city) renderAll(); });
+    }
+
+    function renderNow() {
+      var w = data.now[city];
+      if (!w) {
+        nowTime.textContent = '';
+        nowBody.innerHTML = '<p class="wx-small">' + (liveTried[city] === 'loading' ? '目前天氣載入中…' : '目前抓不到這個城市的即時天氣。') + '</p>';
+        return;
+      }
+      var ic = wmo(w.code);
+      var hhmm = (w.time || '').slice(11, 16);
+      nowTime.textContent = hhmm ? '· ' + (liveNow[city] ? '即時 ' : '') + hhmm : '';
+      nowBody.innerHTML =
+        '<div class="now-main"><span class="now-ico">' + ic[0] + '</span><span class="now-temp">' + n(w.temp, '°') + '</span>' +
+        '<span class="now-desc">' + ic[1] + '</span></div>' +
+        '<div class="now-stats">' +
+        '<div class="stat"><span class="k">💧 相對濕度</span><span class="v wet">' + n(w.rh, '%') + '</span><span class="t">' + rhLevel(w.rh) + '</span></div>' +
+        '<div class="stat"><span class="k">🌡️ 體感溫度</span><span class="v">' + n(w.feels, '°C') + '</span></div>' +
+        '</div>';
     }
 
     function renderAir() {
-      var a = (data.air || {})[city];
+      var a = data.air[city];
       if (!a) { aqiBody.innerHTML = '<p class="wx-small">' + (liveTried[city] === 'loading' ? '空氣品質載入中…' : '目前抓不到這個城市的空氣品質資料。') + '</p>'; return; }
       var lv = aqiLevel(a.aqi);
       var src = a.src === 'moenv' ? '環境部 ' + (a.site || '') + ' 測站' : 'Open-Meteo 模式推估(非測站實測)';
       aqiBody.innerHTML =
-        '<div class="aqi-main"><div class="aqi-num" style="background:' + lv[1] + ';color:' + (lv[2] || '#1d1d1f') + '">' + a.aqi + '</div>' +
+        '<div class="aqi-main"><div class="aqi-num" style="background:' + lv[1] + ';color:' + (lv[2] || '#1b1b1d') + '">' + a.aqi + '</div>' +
         '<div><div class="aqi-status">AQI ' + lv[0] + '</div>' +
-        '<div class="aqi-detail">PM2.5 ' + n(a.pm25) + ' μg/m³ · PM10 ' + n(a.pm10) + ' μg/m³ · 臭氧 ' + n(a.o3) + ' ppb</div></div></div>' +
+        '<div class="aqi-detail">PM2.5 ' + n(a.pm25) + ' · PM10 ' + n(a.pm10) + ' μg/m³<br>臭氧 ' + n(a.o3) + ' ppb</div></div></div>' +
         '<p class="wx-small">資料時間 ' + (a.time || '—') + ' · ' + src + '</p>';
     }
 
     function renderDetail() {
-      var days = (data.forecast || {})[city] || [];
+      var days = data.forecast[city] || [];
       var d = days[dayIdx];
       if (!d) { detailEl.textContent = ''; return; }
       var w = wmo(d.code), dl = dayLabel(d.date);
-      detailEl.innerHTML = '<span class="big">' + w[0] + ' ' + dl.label + '(' + dl.md + ')' + city + ':' + w[1] + '</span><br>' +
-        '最高 <b class="hi" style="color:var(--hot)">' + n(d.tmax, '°C') + '</b> · 最低 <b style="color:var(--blue)">' + n(d.tmin, '°C') +
-        '</b> · 降雨機率 ' + n(d.rain, '%');
+      var rhRange = has(d.rhmin) && has(d.rhmax) ? '(' + d.rhmin + '–' + d.rhmax + '%)' : '';
+      detailEl.innerHTML = '<span class="big">' + w[0] + ' ' + dl.label + ' ' + dl.md + ' · ' + city + ' ' + w[1] + '</span>' +
+        '<div class="row"><span>最高 <b class="hi">' + n(d.tmax, '°C') + '</b></span><span>最低 <b class="lo">' + n(d.tmin, '°C') + '</b></span>' +
+        '<span>☔ 降雨機率 <b>' + n(d.rain, '%') + '</b></span>' +
+        '<span>💧 平均濕度 <b class="wet">' + n(d.rh, '%') + '</b>' + rhRange + '</span></div>';
     }
 
     function renderDays() {
-      var days = (data.forecast || {})[city] || [];
+      var days = data.forecast[city] || [];
       daysEl.innerHTML = '';
-      if (!days.length) { document.getElementById('wxRange').textContent = ''; daysEl.innerHTML = '<p class="wx-small">' + (liveTried[city] === 'loading' ? '天氣預報載入中…' : '目前抓不到這個城市的天氣預報。') + '</p>'; detailEl.textContent = ''; return; }
-      var his = days.map(function (d) { return d.tmax; }).filter(function (v) { return v !== null && v !== undefined; });
-      var los = days.map(function (d) { return d.tmin; }).filter(function (v) { return v !== null && v !== undefined; });
-      document.getElementById('wxRange').textContent = his.length && los.length
-        ? '· 本週最高 ' + n(Math.max.apply(null, his), '°C') + ' / 最低 ' + n(Math.min.apply(null, los), '°C') : '';
+      var range = document.getElementById('wxRange');
+      if (!days.length) {
+        range.textContent = '';
+        daysEl.innerHTML = '<p class="wx-small">' + (liveTried[city] === 'loading' ? '天氣預報載入中…' : '目前抓不到這個城市的天氣預報。') + '</p>';
+        detailEl.textContent = ''; return;
+      }
+      var his = days.map(function (d) { return d.tmax; }).filter(has);
+      var los = days.map(function (d) { return d.tmin; }).filter(has);
+      range.textContent = his.length && los.length
+        ? '· 最高 ' + n(Math.max.apply(null, his), '°') + ' / 最低 ' + n(Math.min.apply(null, los), '°') : '';
       var today = todayTPE();
-      dayIdx = 0;
-      days.forEach(function (d, i) { if (d.date === today) dayIdx = i; });
+      if (dayIdx < 0 || dayIdx >= days.length) {
+        dayIdx = 0;
+        days.forEach(function (d, i) { if (d.date === today) dayIdx = i; });
+      }
       days.forEach(function (d, i) {
         var w = wmo(d.code), dl = dayLabel(d.date);
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'day' + (i === dayIdx ? ' on' : '');
-        b.title = w[1];
-        b.innerHTML = '<div>' + dl.label + '</div><div class="wx-small">' + dl.md + '</div><div class="ico">' + w[0] + '</div>' +
+        b.setAttribute('aria-pressed', i === dayIdx ? 'true' : 'false');
+        b.setAttribute('aria-label', dl.label + ' ' + dl.md + ' ' + w[1] + ',最高 ' + n(d.tmax, '度') + ',最低 ' + n(d.tmin, '度') +
+          ',降雨機率 ' + n(d.rain, '%') + ',濕度 ' + n(d.rh, '%'));
+        b.innerHTML = '<div class="dname">' + dl.label + '</div><div class="wx-small" style="margin:0">' + dl.md + '</div>' +
+          '<div class="ico">' + w[0] + '</div>' +
           '<div><span class="hi">' + n(d.tmax, '°') + '</span> / <span class="lo">' + n(d.tmin, '°') + '</span></div>' +
-          '<div class="wx-small">☔ ' + n(d.rain, '%') + '</div>';
+          '<div>☔ ' + n(d.rain, '%') + '</div>' +
+          '<div class="rh">💧 ' + n(d.rh, '%') + '</div>';
         b.addEventListener('click', function () {
           dayIdx = i;
-          daysEl.querySelectorAll('.day').forEach(function (x, j) { x.classList.toggle('on', j === i); });
+          daysEl.querySelectorAll('.day').forEach(function (x, j) {
+            x.classList.toggle('on', j === i); x.setAttribute('aria-pressed', j === i ? 'true' : 'false');
+          });
           renderDetail();
         });
         daysEl.appendChild(b);
@@ -437,22 +685,34 @@ td { padding: 3px 12px 3px 0; }
       renderDetail();
     }
 
+    function renderSummary() {
+      var parts = [];
+      var w = data.now[city], a = data.air[city];
+      if (w) parts.push(wmo(w.code)[0] + ' ' + n(w.temp, '°') + ' 💧' + n(w.rh, '%'));
+      if (a) parts.push('AQI ' + a.aqi);
+      summaryEl.textContent = parts.join(' · ');
+    }
+
+    function renderAll() { renderNow(); renderAir(); renderDays(); renderSummary(); }
+
     // 最後一道保險:瀏覽器記住上次成功顯示的資料。頁面缺哪個城市就先拿來用,
     // 同時照樣向 Open-Meteo 抓最新的,抓到就換掉。
     var CACHE_KEY = 'mynews-wx-cache';
     var fromCache = { forecast: {}, air: {} };
     try {
-      var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+      var cached = JSON.parse(load(CACHE_KEY) || '{}');
       Object.keys(cached.forecast || {}).forEach(function (c) {
         if (!hasCurrentForecast(c)) { data.forecast[c] = cached.forecast[c]; fromCache.forecast[c] = true; }
       });
       Object.keys(cached.air || {}).forEach(function (c) {
         if (!data.air[c]) { data.air[c] = cached.air[c]; fromCache.air[c] = true; }
       });
+      Object.keys(cached.now || {}).forEach(function (c) {
+        var mine = data.now[c], theirs = cached.now[c];
+        if (theirs && (!mine || (theirs.time || '') > (mine.time || ''))) data.now[c] = theirs;
+      });
     } catch (e) {}
-    function saveCache() {
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ forecast: data.forecast, air: data.air })); } catch (e) {}
-    }
+    function saveCache() { store(CACHE_KEY, JSON.stringify({ forecast: data.forecast, air: data.air, now: data.now })); }
 
     // 頁面若很久沒更新,把已經過去的日子拿掉。
     (function () {
@@ -468,17 +728,15 @@ td { padding: 3px 12px 3px 0; }
       sel.appendChild(o);
     });
     city = data.default || data.cities[0];
-    try {
-      var saved = localStorage.getItem('mynews-wx-city');
-      if (saved && data.cities.indexOf(saved) !== -1) city = saved;
-    } catch (e) {}
+    var savedCity = load('mynews-wx-city');
+    if (savedCity && data.cities.indexOf(savedCity) !== -1) city = savedCity;
     sel.value = city;
     sel.addEventListener('change', function () {
-      city = sel.value;
-      try { localStorage.setItem('mynews-wx-city', city); } catch (e) {}
-      fetchLive(city); renderAir(); renderDays();
+      city = sel.value; dayIdx = -1;
+      store('mynews-wx-city', city);
+      fetchLive(city); renderAll();
     });
-    fetchLive(city); renderAir(); renderDays();
+    fetchLive(city); renderAll();
     saveCache();
   })();
 })();
